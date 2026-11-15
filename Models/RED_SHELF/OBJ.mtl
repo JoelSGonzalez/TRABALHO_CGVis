@@ -1,0 +1,20 @@
+# 3ds Max Wavefront OBJ Exporter v0.97b - (c)2007 guruware
+# File Created: 09.05.2020 19:03:44
+
+newmtl Material__4
+	Ns 19.0000
+	Ni 1.5000
+	d 1.0000
+	Tr 0.0000
+	Tf 1.0000 1.0000 1.0000 
+	illum 2
+	Ka 0.5880 0.5880 0.5880
+	Kd 0.5880 0.5880 0.5880
+	Ks 0.0145 0.0145 0.0145
+	Ke 0.0000 0.0000 0.0000
+	map_Ka C:\Users\D33pp3rpl3\Desktop\hospital_equipment\shelfs\RED\2048X2048\JPEG\shelfs_DefaultMaterial_Diffuse.jpg
+	map_Kd C:\Users\D33pp3rpl3\Desktop\hospital_equipment\shelfs\RED\2048X2048\JPEG\shelfs_DefaultMaterial_Diffuse.jpg
+	map_Ks C:\Users\D33pp3rpl3\Desktop\hospital_equipment\shelfs\RED\2048X2048\JPEG\shelfs_DefaultMaterial_Specular.jpg
+	map_bump C:\Users\D33pp3rpl3\Desktop\hospital_equipment\shelfs\RED\2048X2048\JPEG\shelfs_DefaultMaterial_Normal.jpg
+	bump C:\Users\D33pp3rpl3\Desktop\hospital_equipment\shelfs\RED\2048X2048\JPEG\shelfs_DefaultMaterial_Normal.jpg
+	map_refl C:\Users\D33pp3rpl3\Desktop\hospital_equipment\shelfs\RED\2048X2048\JPEG\shelfs_DefaultMaterial_Height.jpg

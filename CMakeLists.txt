@@ -3,6 +3,11 @@
 # com algumas modificações vindas do arquivo CMakeLists.txt criado
 # pelos alunos Luis Melo e Santiago Gonzaga em 2023/1.
 
+cmake_minimum_required(VERSION 3.10.0)
+
+
+project(LAB_FCG VERSION 1.0.0)
+
 # Arquivos fonte C/C++. Inclua nesta lista todos os arquivos que devem
 # ser compilados.
 set(SOURCES
@@ -13,10 +18,6 @@ set(SOURCES
   src/stb_image.cpp
   src/glad.c
 )
-
-cmake_minimum_required(VERSION 3.5.0)
-
-project(LAB_FCG VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD          11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

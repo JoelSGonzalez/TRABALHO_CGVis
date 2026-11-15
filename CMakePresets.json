@@ -3,7 +3,8 @@
   "configurePresets": [
     {
       "name": "default-config",
-      "binaryDir": "${sourceDir}/build"
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/build-mingw"
     }
   ],
   "buildPresets": [
