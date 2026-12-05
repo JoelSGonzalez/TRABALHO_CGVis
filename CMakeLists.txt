@@ -17,6 +17,7 @@ set(SOURCES
   src/tiny_obj_loader.cpp
   src/stb_image.cpp
   src/glad.c
+
 )
 
 set(CMAKE_CXX_STANDARD          11)
