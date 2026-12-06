@@ -46,6 +46,16 @@ map_Ns textures/table_classroom_roughness.png
 map_refl textures/table_classroom_metallic.png
 map_Bump -bm 1.000000 textures/table_classroom_normal.png
 
+newmtl Chair_Table_Classroom.001
+Ns 159.999985
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.450000
+d 1.000000
+illum 2
+map_Kd textures/chair_wood.jpg
+
 newmtl DeskMaterial.001
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
@@ -121,6 +131,16 @@ Ni 1.500000
 d 1.000000
 illum 2
 map_Kd textures/Labbat50_baseColor.jpeg
+
+newmtl Material
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/computer_texture_1.png
 
 newmtl Material.001
 Ns 250.000000
@@ -233,6 +253,16 @@ map_Kd textures/floor_tiles_06_diff_4k.jpg
 map_Ns textures/floor_tiles_06_rough_4k.jpg
 map_Bump -bm 1.000000 textures/floor_tiles_06_nor_gl_4k.exr
 
+newmtl Material.026
+Ns 250.000000
+Ka 0.562500 0.562500 0.562500
+Kd 0.005840 0.011884 0.017747
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 3
+
 newmtl Material.027
 Ka 1.000000 1.000000 1.000000
 Ks 0.500000 0.500000 0.500000
@@ -243,6 +273,66 @@ illum 2
 map_Kd textures/floor_tiles_06_diff_4k.jpg
 map_Ns textures/floor_tiles_06_rough_4k.jpg
 map_Bump -bm 1.000000 textures/floor_tiles_06_nor_gl_4k.exr
+
+newmtl Material.028
+Ns 250.000000
+Ka 0.562500 0.562500 0.562500
+Kd 0.005840 0.011884 0.017747
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 3
+
+newmtl Material.029
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/computer_texture_1.png
+
+newmtl Material.030
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/computer_texture_1.png
+
+newmtl Material.031
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/computer_texture_1.png
+
+newmtl Material.032
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/computer_texture_1.png
+
+newmtl Material.033
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd textures/computer_texture_1.png
 
 newmtl Material.041
 Ns 250.000000
@@ -414,6 +504,16 @@ d 1.000000
 illum 2
 map_Kd textures/budweiser_baseColor.jpeg
 
+newmtl chair_metal
+Ns 422.499969
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 3
+map_Kd textures/chair_metal.png
+
 newmtl coke
 Ns 32.000008
 Ka 1.000000 1.000000 1.000000
@@ -453,6 +553,86 @@ Ni 1.500000
 d 1.000000
 illum 2
 map_Kd textures/labbat_baseColor.jpeg
+
+newmtl mat_cement
+Ns 6.399997
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 0.33333334 0.33333334 0.00021265839 textures/cement.png
+
+newmtl mat_cement_rooftop
+Ns 6.399997
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 0.33333334 0.33333334 0.00021265839 textures/cement.png
+
+newmtl mat_grass
+Ns 2.500001
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 0.4875772 0.64535075 0.00041171777 textures/grass.png
+
+newmtl mat_grass.001
+Ns 2.500001
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 0.4875772 0.64535075 0.00041171777 textures/grass.png
+
+newmtl mat_pillar
+Ns 10.000005
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 0.30311692 0.59149414 2.4502811 textures/concrete_pillar.png
+
+newmtl mat_pillar_001
+Ns 10.000005
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 0.30311692 0.59149414 1.9498258 textures/concrete_pillar.png
+
+newmtl mat_rooftop
+Ns 202.500000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 1.625 0.75 0.5 textures/rooftop_tiles.png
+
+newmtl mat_wall_building
+Ns 22.499992
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd -s 0.20207794 0.39432943 1.2998838 textures/wall_building.png
 
 newmtl material
 Ns 0.361476
