@@ -12,6 +12,73 @@ illum 2
 map_Kd C:/Cabinet_diffuse.png
 map_Bump -bm 1.000000 C:/Cabinet_normal.png
 
+newmtl Cabinet.001
+Ns 674.229126
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1000.000000
+d 1.000000
+illum 2
+map_Kd C:/Cabinet_diffuse.png
+map_Bump -bm 1.000000 C:/Cabinet_normal.png
+
+newmtl Cabinet.002
+Ns 674.229126
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1000.000000
+d 1.000000
+illum 2
+map_Kd C:/Cabinet_diffuse.png
+map_Bump -bm 1.000000 C:/Cabinet_normal.png
+
+newmtl Chair_Table_Classroom
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.450000
+d 1.000000
+illum 2
+map_Kd C:/table_classroom_basecolor.png
+map_Ns C:/table_classroom_roughness.png
+map_refl C:/table_classroom_metallic.png
+map_Bump -bm 1.000000 C:/table_classroom_normal.png
+
+newmtl DeskMaterial.001
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/DeskMaterial_baseColor.png
+map_Bump -bm 1.000000 C:/DeskMaterial_normal.png
+
+newmtl DeskMaterial.002
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/DeskMaterial_baseColor.png
+map_Bump -bm 1.000000 C:/DeskMaterial_normal.png
+
+newmtl DeskMaterial.003
+Ns 250.000000
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/DeskMaterial_baseColor.png
+map_Bump -bm 1.000000 C:/DeskMaterial_normal.png
+
 newmtl Doors
 Ns 32.000008
 Ka 1.000000 1.000000 1.000000
@@ -22,6 +89,38 @@ d 1.000000
 illum 2
 map_Kd C:/Doors_diffuse.png
 map_Bump -bm 1.000000 C:/Doors_normal.png
+
+newmtl Doors.001
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1000.000000
+d 1.000000
+illum 2
+map_Kd C:/Doors_diffuse.png
+map_Bump -bm 1.000000 C:/Doors_normal.png
+
+newmtl Doors.002
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1000.000000
+d 1.000000
+illum 2
+map_Kd C:/Doors_diffuse.png
+map_Bump -bm 1.000000 C:/Doors_normal.png
+
+newmtl Labbat50
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/Labbat50_baseColor.jpeg
 
 newmtl Material.001
 Ns 250.000000
@@ -71,7 +170,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/pacman arcade machine/TexturesCom_Fiberglass0003_M.jpg
+map_Kd C:/arcade_fiber.png
 
 newmtl Material.008
 Ns 250.000000
@@ -153,7 +252,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/pacman arcade machine/Pacman_video_games_simple_colorful_classics_black_background-110505.jpg
+map_Kd C:/arcade_marquee.png
 
 newmtl Material.042
 Ns 490.000000
@@ -183,7 +282,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 3
-map_Kd C:/Users/Nickolas/Downloads/Pacman_video_games_simple_colorful_classics_black_background-110505.jpg
+map_Kd C:/arcade_marquee.png
 
 newmtl Material.045
 Ns 250.000000
@@ -193,7 +292,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/4314691311_60a1a7b3a8_or.jpg
+map_Kd C:/arcade_panel.png
 
 newmtl Material.046
 Ns 680.625000
@@ -203,7 +302,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/pac-man-maze-i102456.jpg
+map_Kd C:/arcade_maze.png
 
 newmtl Material.047
 Ns 250.000000
@@ -223,7 +322,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/pacman texture1.jpg
+map_Kd C:/arcade_art1.png
 
 newmtl Material.049
 Ns 455.625000
@@ -233,7 +332,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/pacman texture2.jpg
+map_Kd C:/arcade_art2.png
 
 newmtl Material.050
 Ns 250.000000
@@ -243,7 +342,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/pacman arcade machine/Pacman_video_games_simple_colorful_classics_black_background-110505.jpg
+map_Kd C:/arcade_marquee.png
 
 newmtl Material.051
 Ns 250.000000
@@ -253,7 +352,37 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/brushed-metal-texture-background hell.jpg
+map_Kd C:/arcade_metal_light.png
+
+newmtl Material.052
+Ns 0.000000
+Ka 1.000000 1.000000 1.000000
+Kd 0.434360 0.697616 0.801495
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.163048
+illum 9
+
+newmtl Shelf_Dark
+Ns 202.500000
+Ka 0.400000 0.400000 0.400000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 3
+map_Kd C:/shelf_dark.png
+
+newmtl Wall_GreenTwoTone
+Ns 22.499992
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/wall_green.png
 
 newmtl base.002
 Ns 250.000000
@@ -263,7 +392,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Downloads/brushed-metal-texture-background.jpg
+map_Kd C:/arcade_metal.png
 
 newmtl black.002
 Ns 487.864990
@@ -275,6 +404,87 @@ Ni 1.450000
 d 1.000000
 illum 3
 
+newmtl budweiser
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/budweiser_baseColor.jpeg
+
+newmtl coke
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/coke_baseColor.jpeg
+
+newmtl drPepper
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/drPepper_baseColor.jpeg
+
+newmtl gingerAle
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/gingerAle_baseColor.jpeg
+
+newmtl labbat
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/labbat_baseColor.jpeg
+
+newmtl material
+Ns 0.361476
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/material_baseColor.png
+
+newmtl modelo
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/modelo_baseColor.jpeg
+
+newmtl openPBR_shader1
+Ns 44.721355
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/openPBR_shader1_baseColor.png
+map_Ke C:/openPBR_shader1_emissive.png
+map_Bump -bm 1.000000 C:/openPBR_shader1_normal.png
+
 newmtl pacman_logo_oben.002
 Ns 360.000000
 Ka 0.050000 0.050000 0.050000
@@ -283,4 +493,24 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 3
-map_Kd C:/Users/Nickolas/Downloads/pacman logo black.png
+map_Kd C:/arcade_logo.png
+
+newmtl pepsi
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/pepsi_baseColor.png
+
+newmtl sprite
+Ns 32.000008
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd C:/sprite_baseColor.jpeg

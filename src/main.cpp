@@ -184,7 +184,7 @@ float g_ScreenRatio = 1.0f;
 float g_AngleX = 0.0f;
 float g_AngleY = 0.0f;
 float g_AngleZ = 0.0f;
-
+#define STARTING_POINT glm::vec3(6.372, 1.480, -3.129) // Ponto inicial da câmera
 bool g_RightMouseButtonPressed = false; // Análogo para botão direito do mouse
 bool g_MiddleMouseButtonPressed = false; // Análogo para botão do meio do mouse
 
@@ -192,7 +192,7 @@ bool g_MiddleMouseButtonPressed = false; // Análogo para botão do meio do mous
 float g_CameraTheta = 0.0f; // Ângulo horizontal
 float g_CameraPhi = 0.0f;   // Ângulo vertical
 float g_CameraDistance = 3.5f; // Zoom da projeção ortográfica
-glm::vec3 g_CameraPosition(0.0f, 0.0f, 3.0f);
+glm::vec3 g_CameraPosition = STARTING_POINT;
 
 // Variáveis que controlam rotação do antebraço
 float g_ForearmAngleZ = 0.0f;
@@ -229,6 +229,40 @@ glm::vec3 GetCameraFront()
         std::sin(g_CameraPhi),
         -cosPhi * std::cos(g_CameraTheta)
     ));
+}
+
+void PrintCameraPosition()
+{
+    printf("Camera position: (%.3f, %.3f, %.3f)\n",
+        g_CameraPosition.x, g_CameraPosition.y, g_CameraPosition.z);
+}
+
+void PrintVirtualObjectPosition(const char* objectName)
+{
+    const auto object = g_VirtualScene.find(objectName);
+    if (object == g_VirtualScene.end())
+    {
+        fprintf(stderr, "ERROR: Cannot print position; object '%s' was not found.\n",
+            objectName);
+        return;
+    }
+
+    const glm::vec3 position =
+        (object->second.bbox_min + object->second.bbox_max) * 0.5f;
+    printf("%s position (bounding-box center): (%.3f, %.3f, %.3f)\n",
+        objectName, position.x, position.y, position.z);
+}
+
+void DrawObjectsFromTheScene(
+    glm::mat4& model,
+    const std::string& objectName,
+    int objectId,
+    float translateY = 0.0f)
+{
+    model = Matrix_Translate(0.0f, translateY, 0.0f);
+    glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
+    glUniform1i(g_object_id_uniform, objectId);
+    DrawVirtualObject(objectName.c_str());
 }
 
 int main(int argc, char* argv[])
@@ -316,21 +350,12 @@ int main(int argc, char* argv[])
     LoadTextureImage("../../data/floor_tiles_06_diff_4k.jpg", GL_REPEAT); // TextureImage2
 
     // Construímos a representação de objetos geométricos através de malhas de triângulos
-    ObjModel spheremodel("../../data/sphere.obj");
-    ComputeNormals(&spheremodel);
-    BuildTrianglesAndAddToVirtualScene(&spheremodel);
-
     ObjModel architecturemodel("../../data/architecture.obj");
     ComputeNormals(&architecturemodel);
     BuildTrianglesAndAddToVirtualScene(&architecturemodel);
+    PrintVirtualObjectPosition("Mball");
 
-    ObjModel bunnymodel("../../data/bunny.obj");
-    ComputeNormals(&bunnymodel);
-    BuildTrianglesAndAddToVirtualScene(&bunnymodel);
 
-    ObjModel planemodel("../../data/plane.obj");
-    ComputeNormals(&planemodel);
-    BuildTrianglesAndAddToVirtualScene(&planemodel);
 
     if ( argc > 1 )
     {
@@ -375,6 +400,10 @@ int main(int argc, char* argv[])
             movement += cameraRight;
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
             movement -= cameraRight;
+        if(glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
+            movement += worldUp;
+        if(glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
+            movement -= worldUp;
 
         if (glm::length(movement) > 0.0f)
             g_CameraPosition += glm::normalize(movement) * movementSpeed * deltaTime;
@@ -446,50 +475,15 @@ int main(int argc, char* argv[])
         #define PLANE  2
         #define ARCHITECTURE 3
         #define FLOOR 4
+        for (const auto& sceneEntry : g_VirtualScene)
+        {
+            const std::string& objectName = sceneEntry.first;
+            const int objectId = objectName == "the_floor" ? FLOOR : SPHERE;
 
-        // Desenhamos o modelo da esfera
-        // model = Matrix_Translate(-1.0f,0.0f,0.0f)
-        //       * Matrix_Rotate_Z(0.6f)
-        //       * Matrix_Rotate_X(0.2f)
-        //       * Matrix_Rotate_Y(g_AngleY + (float)glfwGetTime() * 0.1f);
-        // glUniformMatrix4fv(g_model_uniform, 1 , GL_FALSE , glm::value_ptr(model));
-        // glUniform1i(g_object_id_uniform, SPHERE);
-        // DrawVirtualObject("the_sphere");
-
-        // // Desenhamos o modelo do coelho
-        // model = Matrix_Translate(1.0f,0.0f,0.0f)
-        //       * Matrix_Rotate_X(g_AngleX + (float)glfwGetTime() * 0.1f);
-        // glUniformMatrix4fv(g_model_uniform, 1 , GL_FALSE , glm::value_ptr(model));
-        // glUniform1i(g_object_id_uniform, BUNNY);
-        // DrawVirtualObject("the_bunny");
-
-        // // Desenhamos o plano do chão
-        // model = Matrix_Translate(0.0f,-1.1f,0.0f);
-        // glUniformMatrix4fv(g_model_uniform, 1 , GL_FALSE , glm::value_ptr(model));
-        // glUniform1i(g_object_id_uniform, PLANE);
-        // DrawVirtualObject("the_plane");
-
-        // Desenhamos o modelo da esfera
-        model = Matrix_Translate(0.0f,0.0f,0.0f);
-        glUniformMatrix4fv(g_model_uniform, 1 , GL_FALSE , glm::value_ptr(model));
-        glUniform1i(g_object_id_uniform, SPHERE);
-        DrawVirtualObject("the_construction");
-
-        model = Matrix_Translate(0.0f,0.0f,0.0f);
-        glUniformMatrix4fv(g_model_uniform, 1 , GL_FALSE , glm::value_ptr(model));
-        glUniform1i(g_object_id_uniform, SPHERE);
-        DrawVirtualObject("Arcade");
-
-        model = Matrix_Translate(0.0f,0.0f,0.0f);
-        glUniformMatrix4fv(g_model_uniform, 1 , GL_FALSE , glm::value_ptr(model));
-        glUniform1i(g_object_id_uniform, FLOOR);
-        DrawVirtualObject("the_floor");
-
-        model = Matrix_Translate(0.0f,3.0f, 0.0f);
-        glUniformMatrix4fv(g_model_uniform, 1 , GL_FALSE , glm::value_ptr(model));
-        glUniform1i(g_object_id_uniform, FLOOR);
-        DrawVirtualObject("the_floor");
-
+            DrawObjectsFromTheScene(model, objectName, objectId);
+            if (objectName == "the_floor")
+                DrawObjectsFromTheScene(model, objectName, objectId, 3.0f);
+        }
 
         // Imprimimos na tela os ângulos de Euler que controlam a rotação do
         // terceiro cubo.
