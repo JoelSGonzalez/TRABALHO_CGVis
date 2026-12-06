@@ -9,8 +9,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1000.000000
 d 1.000000
 illum 2
-map_Kd C:/Cabinet_diffuse.png
-map_Bump -bm 1.000000 C:/Cabinet_normal.png
+map_Kd textures/Cabinet_diffuse.png
+map_Bump -bm 1.000000 textures/Cabinet_normal.png
 
 newmtl Cabinet.001
 Ns 674.229126
@@ -20,8 +20,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1000.000000
 d 1.000000
 illum 2
-map_Kd C:/Cabinet_diffuse.png
-map_Bump -bm 1.000000 C:/Cabinet_normal.png
+map_Kd textures/Cabinet_diffuse.png
+map_Bump -bm 1.000000 textures/Cabinet_normal.png
 
 newmtl Cabinet.002
 Ns 674.229126
@@ -31,8 +31,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1000.000000
 d 1.000000
 illum 2
-map_Kd C:/Cabinet_diffuse.png
-map_Bump -bm 1.000000 C:/Cabinet_normal.png
+map_Kd textures/Cabinet_diffuse.png
+map_Bump -bm 1.000000 textures/Cabinet_normal.png
 
 newmtl Chair_Table_Classroom
 Ka 1.000000 1.000000 1.000000
@@ -41,10 +41,10 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/table_classroom_basecolor.png
-map_Ns C:/table_classroom_roughness.png
-map_refl C:/table_classroom_metallic.png
-map_Bump -bm 1.000000 C:/table_classroom_normal.png
+map_Kd textures/table_classroom_basecolor.png
+map_Ns textures/table_classroom_roughness.png
+map_refl textures/table_classroom_metallic.png
+map_Bump -bm 1.000000 textures/table_classroom_normal.png
 
 newmtl DeskMaterial.001
 Ns 250.000000
@@ -54,8 +54,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/DeskMaterial_baseColor.png
-map_Bump -bm 1.000000 C:/DeskMaterial_normal.png
+map_Kd textures/DeskMaterial_baseColor.png
+map_Bump -bm 1.000000 textures/DeskMaterial_normal.png
 
 newmtl DeskMaterial.002
 Ns 250.000000
@@ -65,8 +65,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/DeskMaterial_baseColor.png
-map_Bump -bm 1.000000 C:/DeskMaterial_normal.png
+map_Kd textures/DeskMaterial_baseColor.png
+map_Bump -bm 1.000000 textures/DeskMaterial_normal.png
 
 newmtl DeskMaterial.003
 Ns 250.000000
@@ -76,8 +76,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/DeskMaterial_baseColor.png
-map_Bump -bm 1.000000 C:/DeskMaterial_normal.png
+map_Kd textures/DeskMaterial_baseColor.png
+map_Bump -bm 1.000000 textures/DeskMaterial_normal.png
 
 newmtl Doors
 Ns 32.000008
@@ -87,8 +87,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1000.000000
 d 1.000000
 illum 2
-map_Kd C:/Doors_diffuse.png
-map_Bump -bm 1.000000 C:/Doors_normal.png
+map_Kd textures/Doors_diffuse.png
+map_Bump -bm 1.000000 textures/Doors_normal.png
 
 newmtl Doors.001
 Ns 32.000008
@@ -98,8 +98,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1000.000000
 d 1.000000
 illum 2
-map_Kd C:/Doors_diffuse.png
-map_Bump -bm 1.000000 C:/Doors_normal.png
+map_Kd textures/Doors_diffuse.png
+map_Bump -bm 1.000000 textures/Doors_normal.png
 
 newmtl Doors.002
 Ns 32.000008
@@ -109,8 +109,8 @@ Ke 0.000000 0.000000 0.000000
 Ni 1000.000000
 d 1.000000
 illum 2
-map_Kd C:/Doors_diffuse.png
-map_Bump -bm 1.000000 C:/Doors_normal.png
+map_Kd textures/Doors_diffuse.png
+map_Bump -bm 1.000000 textures/Doors_normal.png
 
 newmtl Labbat50
 Ns 32.000008
@@ -120,7 +120,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/Labbat50_baseColor.jpeg
+map_Kd textures/Labbat50_baseColor.jpeg
 
 newmtl Material.001
 Ns 250.000000
@@ -170,7 +170,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_fiber.png
+map_Kd textures/arcade_fiber.png
 
 newmtl Material.008
 Ns 250.000000
@@ -185,12 +185,12 @@ illum 2
 newmtl Material.009
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
-Kd 0.723042 0.021519 0.021519
 Ks 0.500000 0.500000 0.500000
 Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
+map_Kd textures/arcade_red.png
 
 newmtl Material.011
 Ns 250.000000
@@ -229,9 +229,9 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/Models/floor_tiles_06_4k.blend/textures/floor_tiles_06_diff_4k.jpg
-map_Ns C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/Models/floor_tiles_06_4k.blend/textures/floor_tiles_06_rough_4k.jpg
-map_Bump -bm 1.000000 C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/Models/floor_tiles_06_4k.blend/textures/floor_tiles_06_nor_gl_4k.exr
+map_Kd textures/floor_tiles_06_diff_4k.jpg
+map_Ns textures/floor_tiles_06_rough_4k.jpg
+map_Bump -bm 1.000000 textures/floor_tiles_06_nor_gl_4k.exr
 
 newmtl Material.027
 Ka 1.000000 1.000000 1.000000
@@ -240,9 +240,9 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/Models/floor_tiles_06_4k.blend/textures/floor_tiles_06_diff_4k.jpg
-map_Ns C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/Models/floor_tiles_06_4k.blend/textures/floor_tiles_06_rough_4k.jpg
-map_Bump -bm 1.000000 C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/Models/floor_tiles_06_4k.blend/textures/floor_tiles_06_nor_gl_4k.exr
+map_Kd textures/floor_tiles_06_diff_4k.jpg
+map_Ns textures/floor_tiles_06_rough_4k.jpg
+map_Bump -bm 1.000000 textures/floor_tiles_06_nor_gl_4k.exr
 
 newmtl Material.041
 Ns 250.000000
@@ -252,17 +252,17 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_marquee.png
+map_Kd textures/arcade_marquee.png
 
 newmtl Material.042
 Ns 490.000000
 Ka 0.100000 0.100000 0.100000
-Kd 0.012979 0.012979 0.012979
 Ks 0.300000 0.300000 0.300000
 Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 3
+map_Kd textures/arcade_black.png
 
 newmtl Material.043
 Ns 250.000000
@@ -282,7 +282,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 3
-map_Kd C:/arcade_marquee.png
+map_Kd textures/arcade_marquee.png
 
 newmtl Material.045
 Ns 250.000000
@@ -292,7 +292,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_panel.png
+map_Kd textures/arcade_panel.png
 
 newmtl Material.046
 Ns 680.625000
@@ -302,7 +302,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_maze.png
+map_Kd textures/arcade_maze.png
 
 newmtl Material.047
 Ns 250.000000
@@ -317,22 +317,22 @@ illum 2
 newmtl Material.048
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
+Kd 0.500000 0.500000 0.500000
 Ks 0.500000 0.500000 0.500000
 Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_art1.png
 
 newmtl Material.049
 Ns 455.625000
 Ka 1.000000 1.000000 1.000000
+Kd 0.500000 0.500000 0.500000
 Ks 0.300000 0.300000 0.300000
 Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_art2.png
 
 newmtl Material.050
 Ns 250.000000
@@ -342,7 +342,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_marquee.png
+map_Kd textures/arcade_marquee.png
 
 newmtl Material.051
 Ns 250.000000
@@ -352,7 +352,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_metal_light.png
+map_Kd textures/arcade_metal_light.png
 
 newmtl Material.052
 Ns 0.000000
@@ -372,7 +372,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 3
-map_Kd C:/shelf_dark.png
+map_Kd textures/shelf_dark.png
 
 newmtl Wall_GreenTwoTone
 Ns 22.499992
@@ -382,7 +382,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/wall_green.png
+map_Kd textures/wall_green.png
 
 newmtl base.002
 Ns 250.000000
@@ -392,7 +392,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 2
-map_Kd C:/arcade_metal.png
+map_Kd textures/arcade_metal.png
 
 newmtl black.002
 Ns 487.864990
@@ -412,7 +412,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/budweiser_baseColor.jpeg
+map_Kd textures/budweiser_baseColor.jpeg
 
 newmtl coke
 Ns 32.000008
@@ -422,7 +422,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/coke_baseColor.jpeg
+map_Kd textures/coke_baseColor.jpeg
 
 newmtl drPepper
 Ns 32.000008
@@ -432,7 +432,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/drPepper_baseColor.jpeg
+map_Kd textures/drPepper_baseColor.jpeg
 
 newmtl gingerAle
 Ns 32.000008
@@ -442,7 +442,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/gingerAle_baseColor.jpeg
+map_Kd textures/gingerAle_baseColor.jpeg
 
 newmtl labbat
 Ns 32.000008
@@ -452,7 +452,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/labbat_baseColor.jpeg
+map_Kd textures/labbat_baseColor.jpeg
 
 newmtl material
 Ns 0.361476
@@ -462,7 +462,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/material_baseColor.png
+map_Kd textures/material_baseColor.png
 
 newmtl modelo
 Ns 32.000008
@@ -472,7 +472,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/modelo_baseColor.jpeg
+map_Kd textures/modelo_baseColor.jpeg
 
 newmtl openPBR_shader1
 Ns 44.721355
@@ -481,9 +481,9 @@ Ks 0.500000 0.500000 0.500000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/openPBR_shader1_baseColor.png
-map_Ke C:/openPBR_shader1_emissive.png
-map_Bump -bm 1.000000 C:/openPBR_shader1_normal.png
+map_Kd textures/openPBR_shader1_baseColor.png
+map_Ke textures/openPBR_shader1_emissive.png
+map_Bump -bm 1.000000 textures/openPBR_shader1_normal.png
 
 newmtl pacman_logo_oben.002
 Ns 360.000000
@@ -493,7 +493,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.450000
 d 1.000000
 illum 3
-map_Kd C:/arcade_logo.png
+map_Kd textures/arcade_logo.png
 
 newmtl pepsi
 Ns 32.000008
@@ -503,7 +503,7 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/pepsi_baseColor.png
+map_Kd textures/pepsi_baseColor.png
 
 newmtl sprite
 Ns 32.000008
@@ -513,4 +513,4 @@ Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd C:/sprite_baseColor.jpeg
+map_Kd textures/sprite_baseColor.jpeg

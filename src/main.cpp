@@ -114,10 +114,15 @@ void PopMatrix(glm::mat4& M);
 
 // Declaração de várias funções utilizadas em main().  Essas estão definidas
 // logo após a definição de main() neste arquivo.
-void BuildTrianglesAndAddToVirtualScene(ObjModel*); // Constrói representação de um ObjModel como malha de triângulos para renderização
+void BuildTrianglesAndAddToVirtualScene(
+    ObjModel*,
+    const std::vector<GLuint>& materialTextures = {}); // Constrói representação de um ObjModel como malha de triângulos para renderização
 void ComputeNormals(ObjModel* model); // Computa normais de um ObjModel, caso não existam.
 void LoadShadersFromFiles(); // Carrega os shaders de vértice e fragmento, criando um programa de GPU
-void LoadTextureImage(const char* filename, GLenum wrap_mode = GL_CLAMP_TO_EDGE); // Função que carrega imagens de textura
+GLuint LoadTextureImage(
+    const char* filename,
+    GLenum wrap_mode = GL_CLAMP_TO_EDGE,
+    GLuint textureunit = 0); // Função que carrega imagens de textura
 void DrawVirtualObject(const char* object_name); // Desenha um objeto armazenado em g_VirtualScene
 GLuint LoadShader_Vertex(const char* filename);   // Carrega um vertex shader
 GLuint LoadShader_Fragment(const char* filename); // Carrega um fragment shader
@@ -164,6 +169,9 @@ struct SceneObject
     GLuint       vertex_array_object_id; // ID do VAO onde estão armazenados os atributos do modelo
     glm::vec3    bbox_min; // Axis-Aligned Bounding Box do objeto
     glm::vec3    bbox_max;
+    GLuint       texture_id;
+    glm::vec3    material_color;
+    float        opacity;
 };
 
 // Abaixo definimos variáveis globais utilizadas em várias funções do código.
@@ -216,9 +224,17 @@ GLint g_projection_uniform;
 GLint g_object_id_uniform;
 GLint g_bbox_min_uniform;
 GLint g_bbox_max_uniform;
+GLint g_material_color_uniform;
+GLint g_opacity_uniform;
 
-// Número de texturas carregadas pela função LoadTextureImage()
-GLuint g_NumLoadedTextures = 0;
+GLuint g_TextureImage0 = 0;
+GLuint g_TextureImage1 = 0;
+GLuint g_TextureImage2 = 0;
+
+constexpr int SPHERE = 0;
+constexpr int FLOOR = 4;
+constexpr int TEXTURED = 5;
+constexpr int MATERIAL_COLOR = 6;
 
 
 glm::vec3 GetCameraFront()
@@ -259,9 +275,31 @@ void DrawObjectsFromTheScene(
     int objectId,
     float translateY = 0.0f)
 {
+    const SceneObject& sceneObject = g_VirtualScene.at(objectName);
     model = Matrix_Translate(0.0f, translateY, 0.0f);
     glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
+    if (sceneObject.texture_id != 0)
+    {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, sceneObject.texture_id);
+        objectId = TEXTURED;
+    }
+    else if (sceneObject.opacity < 1.0f || sceneObject.name == "Arcade")
+    {
+        objectId = MATERIAL_COLOR;
+    }
+    else if (objectId == SPHERE)
+    {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, g_TextureImage0);
+    }
     glUniform1i(g_object_id_uniform, objectId);
+    glUniform3f(
+        g_material_color_uniform,
+        sceneObject.material_color.r,
+        sceneObject.material_color.g,
+        sceneObject.material_color.b);
+    glUniform1f(g_opacity_uniform, sceneObject.opacity);
     DrawVirtualObject(objectName.c_str());
 }
 
@@ -345,14 +383,33 @@ int main(int argc, char* argv[])
     LoadShadersFromFiles();
 
     // Carregamos imagens para serem utilizadas como textura
-    LoadTextureImage("../../data/red_brick_diff_1k.jpg");      // TextureImage0
-    LoadTextureImage("../../data/rocky_terrain_02_diff_1k.jpg"); // TextureImage1
-    LoadTextureImage("../../data/floor_tiles_06_diff_4k.jpg", GL_REPEAT); // TextureImage2
+    g_TextureImage0 = LoadTextureImage("../../data/red_brick_diff_1k.jpg", GL_CLAMP_TO_EDGE, 0); // TextureImage0
+    g_TextureImage1 = LoadTextureImage("../../data/rocky_terrain_02_diff_1k.jpg", GL_CLAMP_TO_EDGE, 1); // TextureImage1
+    g_TextureImage2 = LoadTextureImage("../../data/floor_tiles_06_diff_4k.jpg", GL_REPEAT, 2); // TextureImage2
 
     // Construímos a representação de objetos geométricos através de malhas de triângulos
     ObjModel architecturemodel("../../data/architecture.obj");
     ComputeNormals(&architecturemodel);
-    BuildTrianglesAndAddToVirtualScene(&architecturemodel);
+    std::vector<GLuint> architectureMaterialTextures;
+    std::map<std::string, GLuint> loadedMaterialTextures;
+    for (const tinyobj::material_t& material : architecturemodel.materials)
+    {
+        if (material.diffuse_texname.empty())
+        {
+            architectureMaterialTextures.push_back(0);
+            continue;
+        }
+
+        auto texture = loadedMaterialTextures.find(material.diffuse_texname);
+        if (texture == loadedMaterialTextures.end())
+        {
+            const std::string filename = "../../data/" + material.diffuse_texname;
+            const GLuint textureId = LoadTextureImage(filename.c_str(), GL_REPEAT, 0);
+            texture = loadedMaterialTextures.emplace(material.diffuse_texname, textureId).first;
+        }
+        architectureMaterialTextures.push_back(texture->second);
+    }
+    BuildTrianglesAndAddToVirtualScene(&architecturemodel, architectureMaterialTextures);
     PrintVirtualObjectPosition("Mball");
 
 
@@ -470,19 +527,52 @@ int main(int argc, char* argv[])
         glUniformMatrix4fv(g_view_uniform       , 1 , GL_FALSE , glm::value_ptr(view));
         glUniformMatrix4fv(g_projection_uniform , 1 , GL_FALSE , glm::value_ptr(projection));
 
-        #define SPHERE 0
-        #define BUNNY  1
-        #define PLANE  2
-        #define ARCHITECTURE 3
-        #define FLOOR 4
+        std::vector<std::string> transparentObjects;
         for (const auto& sceneEntry : g_VirtualScene)
         {
             const std::string& objectName = sceneEntry.first;
-            const int objectId = objectName == "the_floor" ? FLOOR : SPHERE;
+            if (sceneEntry.second.opacity < 1.0f)
+            {
+                transparentObjects.push_back(objectName);
+                continue;
+            }
+
+            const int objectId = sceneEntry.second.name == "the_floor" ? FLOOR : SPHERE;
 
             DrawObjectsFromTheScene(model, objectName, objectId);
-            if (objectName == "the_floor")
+            if (sceneEntry.second.name == "the_floor")
                 DrawObjectsFromTheScene(model, objectName, objectId, 3.0f);
+        }
+
+        std::sort(
+            transparentObjects.begin(),
+            transparentObjects.end(),
+            [&view](const std::string& left, const std::string& right)
+            {
+                const SceneObject& leftObject = g_VirtualScene.at(left);
+                const SceneObject& rightObject = g_VirtualScene.at(right);
+                const glm::vec3 leftCenter = (leftObject.bbox_min + leftObject.bbox_max) * 0.5f;
+                const glm::vec3 rightCenter = (rightObject.bbox_min + rightObject.bbox_max) * 0.5f;
+                const float leftDepth = (view * glm::vec4(leftCenter, 1.0f)).z;
+                const float rightDepth = (view * glm::vec4(rightCenter, 1.0f)).z;
+                return leftDepth < rightDepth;
+            });
+
+        if (!transparentObjects.empty())
+        {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+            for (const std::string& objectName : transparentObjects)
+            {
+                const SceneObject& sceneObject = g_VirtualScene.at(objectName);
+                const int objectId = sceneObject.name == "the_floor" ? FLOOR : SPHERE;
+                DrawObjectsFromTheScene(model, objectName, objectId);
+                if (sceneObject.name == "the_floor")
+                    DrawObjectsFromTheScene(model, objectName, objectId, 3.0f);
+            }
+            glDepthMask(GL_TRUE);
+            glDisable(GL_BLEND);
         }
 
         // Imprimimos na tela os ângulos de Euler que controlam a rotação do
@@ -519,7 +609,7 @@ int main(int argc, char* argv[])
 }
 
 // Função que carrega uma imagem para ser utilizada como textura
-void LoadTextureImage(const char* filename, GLenum wrap_mode)
+GLuint LoadTextureImage(const char* filename, GLenum wrap_mode, GLuint textureunit)
 {
     printf("Carregando imagem \"%s\"... ", filename);
 
@@ -540,17 +630,15 @@ void LoadTextureImage(const char* filename, GLenum wrap_mode)
 
     // Agora criamos objetos na GPU com OpenGL para armazenar a textura
     GLuint texture_id;
-    GLuint sampler_id;
     glGenTextures(1, &texture_id);
-    glGenSamplers(1, &sampler_id);
-
-    // Veja slides 95-96 do documento Aula_20_Mapeamento_de_Texturas.pdf
-    glSamplerParameteri(sampler_id, GL_TEXTURE_WRAP_S, wrap_mode);
-    glSamplerParameteri(sampler_id, GL_TEXTURE_WRAP_T, wrap_mode);
 
     // Parâmetros de amostragem da textura.
-    glSamplerParameteri(sampler_id, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glSamplerParameteri(sampler_id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glActiveTexture(GL_TEXTURE0 + textureunit);
+    glBindTexture(GL_TEXTURE_2D, texture_id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap_mode);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap_mode);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
     // Agora enviamos a imagem lida do disco para a GPU
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -558,16 +646,12 @@ void LoadTextureImage(const char* filename, GLenum wrap_mode)
     glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
     glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
 
-    GLuint textureunit = g_NumLoadedTextures;
-    glActiveTexture(GL_TEXTURE0 + textureunit);
-    glBindTexture(GL_TEXTURE_2D, texture_id);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_SRGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, data);
     glGenerateMipmap(GL_TEXTURE_2D);
-    glBindSampler(textureunit, sampler_id);
 
     stbi_image_free(data);
 
-    g_NumLoadedTextures += 1;
+    return texture_id;
 }
 
 // Função que desenha um objeto armazenado em g_VirtualScene. Veja definição
@@ -645,6 +729,8 @@ void LoadShadersFromFiles()
     g_object_id_uniform  = glGetUniformLocation(g_GpuProgramID, "object_id"); // Variável "object_id" em shader_fragment.glsl
     g_bbox_min_uniform   = glGetUniformLocation(g_GpuProgramID, "bbox_min");
     g_bbox_max_uniform   = glGetUniformLocation(g_GpuProgramID, "bbox_max");
+    g_material_color_uniform = glGetUniformLocation(g_GpuProgramID, "material_color");
+    g_opacity_uniform = glGetUniformLocation(g_GpuProgramID, "opacity");
 
     // Variáveis em "shader_fragment.glsl" para acesso das imagens de textura
     glUseProgram(g_GpuProgramID);
@@ -793,7 +879,9 @@ void ComputeNormals(ObjModel* model)
 }
 
 // Constrói triângulos para futura renderização a partir de um ObjModel.
-void BuildTrianglesAndAddToVirtualScene(ObjModel* model)
+void BuildTrianglesAndAddToVirtualScene(
+    ObjModel* model,
+    const std::vector<GLuint>& materialTextures)
 {
     GLuint vertex_array_object_id;
     glGenVertexArrays(1, &vertex_array_object_id);
@@ -806,85 +894,114 @@ void BuildTrianglesAndAddToVirtualScene(ObjModel* model)
 
     for (size_t shape = 0; shape < model->shapes.size(); ++shape)
     {
-        size_t first_index = indices.size();
         size_t num_triangles = model->shapes[shape].mesh.num_face_vertices.size();
-
-        // Em 2026-05-18, corrigido bug encontrado pelo aluno Arthur Prediger:
-        // std::numeric_limits<float>::min() retorna o menor valor positivo
-        // normalizado representável, não o menor valor possível (negativo). Para
-        // inicializar o limite máximo da bounding box com um valor "muito
-        // pequeno", deve ser usado std::numeric_limits<float>::lowest()
-        const float minval = std::numeric_limits<float>::lowest();
-        const float maxval = std::numeric_limits<float>::max();
-
-        glm::vec3 bbox_min = glm::vec3(maxval,maxval,maxval);
-        glm::vec3 bbox_max = glm::vec3(minval,minval,minval);
-
-        for (size_t triangle = 0; triangle < num_triangles; ++triangle)
+        std::map<int, std::vector<size_t>> trianglesByMaterial;
+        if (materialTextures.empty())
         {
-            assert(model->shapes[shape].mesh.num_face_vertices[triangle] == 3);
-
-            for (size_t vertex = 0; vertex < 3; ++vertex)
+            for (size_t triangle = 0; triangle < num_triangles; ++triangle)
+                trianglesByMaterial[-1].push_back(triangle);
+        }
+        else
+        {
+            for (size_t triangle = 0; triangle < num_triangles; ++triangle)
             {
-                tinyobj::index_t idx = model->shapes[shape].mesh.indices[3*triangle + vertex];
-
-                indices.push_back(first_index + 3*triangle + vertex);
-
-                const float vx = model->attrib.vertices[3*idx.vertex_index + 0];
-                const float vy = model->attrib.vertices[3*idx.vertex_index + 1];
-                const float vz = model->attrib.vertices[3*idx.vertex_index + 2];
-                //printf("tri %d vert %d = (%.2f, %.2f, %.2f)\n", (int)triangle, (int)vertex, vx, vy, vz);
-                model_coefficients.push_back( vx ); // X
-                model_coefficients.push_back( vy ); // Y
-                model_coefficients.push_back( vz ); // Z
-                model_coefficients.push_back( 1.0f ); // W
-
-                bbox_min.x = std::min(bbox_min.x, vx);
-                bbox_min.y = std::min(bbox_min.y, vy);
-                bbox_min.z = std::min(bbox_min.z, vz);
-                bbox_max.x = std::max(bbox_max.x, vx);
-                bbox_max.y = std::max(bbox_max.y, vy);
-                bbox_max.z = std::max(bbox_max.z, vz);
-
-                // Inspecionando o código da tinyobjloader, o aluno Bernardo
-                // Sulzbach (2017/1) apontou que a maneira correta de testar se
-                // existem normais e coordenadas de textura no ObjModel é
-                // comparando se o índice retornado é -1. Fazemos isso abaixo.
-
-                if ( idx.normal_index != -1 )
-                {
-                    const float nx = model->attrib.normals[3*idx.normal_index + 0];
-                    const float ny = model->attrib.normals[3*idx.normal_index + 1];
-                    const float nz = model->attrib.normals[3*idx.normal_index + 2];
-                    normal_coefficients.push_back( nx ); // X
-                    normal_coefficients.push_back( ny ); // Y
-                    normal_coefficients.push_back( nz ); // Z
-                    normal_coefficients.push_back( 0.0f ); // W
-                }
-
-                if ( idx.texcoord_index != -1 )
-                {
-                    const float u = model->attrib.texcoords[2*idx.texcoord_index + 0];
-                    const float v = model->attrib.texcoords[2*idx.texcoord_index + 1];
-                    texture_coefficients.push_back( u );
-                    texture_coefficients.push_back( v );
-                }
+                const int materialId = triangle < model->shapes[shape].mesh.material_ids.size()
+                    ? model->shapes[shape].mesh.material_ids[triangle]
+                    : -1;
+                trianglesByMaterial[materialId].push_back(triangle);
             }
         }
 
-        size_t last_index = indices.size() - 1;
+        for (const auto& materialGroup : trianglesByMaterial)
+        {
+            const int materialId = materialGroup.first;
+            const size_t first_index = indices.size();
 
-        SceneObject theobject;
-        theobject.name           = model->shapes[shape].name;
-        theobject.first_index    = first_index; // Primeiro índice
-        theobject.num_indices    = last_index - first_index + 1; // Número de indices
-        theobject.rendering_mode = GL_TRIANGLES;       // Índices correspondem ao tipo de rasterização GL_TRIANGLES.
-        theobject.vertex_array_object_id = vertex_array_object_id;
+            const float minval = std::numeric_limits<float>::lowest();
+            const float maxval = std::numeric_limits<float>::max();
+            glm::vec3 bbox_min(maxval, maxval, maxval);
+            glm::vec3 bbox_max(minval, minval, minval);
 
-        theobject.bbox_min = bbox_min;
-        theobject.bbox_max = bbox_max;
+            for (size_t triangle : materialGroup.second)
+            {
+                assert(model->shapes[shape].mesh.num_face_vertices[triangle] == 3);
 
-        g_VirtualScene[model->shapes[shape].name] = theobject;
+                for (size_t vertex = 0; vertex < 3; ++vertex)
+                {
+                    tinyobj::index_t idx = model->shapes[shape].mesh.indices[3*triangle + vertex];
+                    indices.push_back(static_cast<GLuint>(indices.size()));
+
+                    const float vx = model->attrib.vertices[3*idx.vertex_index + 0];
+                    const float vy = model->attrib.vertices[3*idx.vertex_index + 1];
+                    const float vz = model->attrib.vertices[3*idx.vertex_index + 2];
+                    model_coefficients.push_back(vx);
+                    model_coefficients.push_back(vy);
+                    model_coefficients.push_back(vz);
+                    model_coefficients.push_back(1.0f);
+
+                    bbox_min.x = std::min(bbox_min.x, vx);
+                    bbox_min.y = std::min(bbox_min.y, vy);
+                    bbox_min.z = std::min(bbox_min.z, vz);
+                    bbox_max.x = std::max(bbox_max.x, vx);
+                    bbox_max.y = std::max(bbox_max.y, vy);
+                    bbox_max.z = std::max(bbox_max.z, vz);
+
+                    if (idx.normal_index != -1)
+                    {
+                        const float nx = model->attrib.normals[3*idx.normal_index + 0];
+                        const float ny = model->attrib.normals[3*idx.normal_index + 1];
+                        const float nz = model->attrib.normals[3*idx.normal_index + 2];
+                        normal_coefficients.push_back(nx);
+                        normal_coefficients.push_back(ny);
+                        normal_coefficients.push_back(nz);
+                        normal_coefficients.push_back(0.0f);
+                    }
+
+                    if (idx.texcoord_index != -1)
+                    {
+                        const float u = model->attrib.texcoords[2*idx.texcoord_index + 0];
+                        const float v = model->attrib.texcoords[2*idx.texcoord_index + 1];
+                        texture_coefficients.push_back(u);
+                        texture_coefficients.push_back(v);
+                    }
+                }
+            }
+
+            if (indices.size() == first_index)
+                continue;
+
+            SceneObject theobject;
+            theobject.name = model->shapes[shape].name;
+            theobject.first_index = first_index;
+            theobject.num_indices = indices.size() - first_index;
+            theobject.rendering_mode = GL_TRIANGLES;
+            theobject.vertex_array_object_id = vertex_array_object_id;
+            theobject.bbox_min = bbox_min;
+            theobject.bbox_max = bbox_max;
+            theobject.texture_id = materialId >= 0 &&
+                static_cast<size_t>(materialId) < materialTextures.size()
+                ? materialTextures[materialId]
+                : 0;
+            theobject.opacity = 1.0f;
+            theobject.material_color = glm::vec3(1.0f);
+            if (materialId >= 0 &&
+                static_cast<size_t>(materialId) < model->materials.size())
+            {
+                const tinyobj::material_t& material = model->materials[materialId];
+                theobject.opacity = std::max(
+                    0.0f,
+                    std::min(1.0f, static_cast<float>(material.dissolve)));
+                theobject.material_color = glm::vec3(
+                    static_cast<float>(material.diffuse[0]),
+                    static_cast<float>(material.diffuse[1]),
+                    static_cast<float>(material.diffuse[2]));
+            }
+
+            std::string sceneObjectKey = theobject.name;
+            if (trianglesByMaterial.size() > 1)
+                sceneObjectKey += "#material_" + std::to_string(materialId);
+            g_VirtualScene[sceneObjectKey] = theobject;
+        }
     }
 
     GLuint VBO_model_coefficients_id;
