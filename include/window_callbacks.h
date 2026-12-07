@@ -20,6 +20,7 @@ namespace WindowCallbacks
         float screenRatio;
         ShaderProgram::Program* shaderProgram;
         RenderMode renderMode;
+        bool shadowMapsDirty;
 
         explicit Context(ShaderProgram::Program& program);
     };

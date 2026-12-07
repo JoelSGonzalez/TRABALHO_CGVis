@@ -20,6 +20,7 @@ namespace Movement
         const std::string& objectName,
         const glm::vec3& minimum,
         const glm::vec3& maximum);
+    void ClearCollisionBounds(const std::string& objectName);
     void RegisterCollisionTriangle(
         const std::string& objectName,
         const glm::vec3& a,

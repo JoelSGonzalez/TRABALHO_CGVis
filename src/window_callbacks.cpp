@@ -1,6 +1,8 @@
 #include "window_callbacks.h"
 
 #include "movement.h"
+#include "player_hitbox.h"
+#include "scene.h"
 
 #include <cstdio>
 
@@ -30,6 +32,22 @@ namespace WindowCallbacks
             Movement::KeyCallback(window, key, scancode, action, mods);
             Context* context = static_cast<Context*>(
                 glfwGetWindowUserPointer(window));
+            if (key == GLFW_KEY_SPACE && action == GLFW_PRESS)
+                Scene::ToggleFrontWindows();
+            if (key == GLFW_KEY_F && action == GLFW_PRESS)
+            {
+                const Scene::InteractionTarget target =
+                    Scene::InteractWithTarget(
+                        Movement::GetCameraPosition(),
+                        Movement::GetCameraFront(),
+                        2.0f * PlayerHitbox::Get().radii.y);
+                if (target == Scene::InteractionTarget::Door &&
+                    context != nullptr)
+                {
+                    context->shadowMapsDirty = true;
+                }
+            }
+
             if (key == GLFW_KEY_B && action == GLFW_PRESS &&
                 context != nullptr)
             {
@@ -91,7 +109,8 @@ namespace WindowCallbacks
     Context::Context(ShaderProgram::Program& program)
         : screenRatio(1.0f),
           shaderProgram(&program),
-          renderMode(RenderMode::ShadowsReducedResolution)
+          renderMode(RenderMode::ShadowsReducedResolution),
+          shadowMapsDirty(false)
     {
     }
 

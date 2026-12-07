@@ -16,6 +16,7 @@ namespace
 {
     struct CollisionBounds
     {
+        std::string objectName;
         glm::vec3 minimum;
         glm::vec3 maximum;
     };
@@ -243,7 +244,20 @@ namespace Movement
             objectName.compare(0, 4, "NPC_") == 0)
             return;
 
-        g_CollisionBounds.push_back({ minimum, maximum });
+        g_CollisionBounds.push_back({ objectName, minimum, maximum });
+    }
+
+    void ClearCollisionBounds(const std::string& objectName)
+    {
+        g_CollisionBounds.erase(
+            std::remove_if(
+                g_CollisionBounds.begin(),
+                g_CollisionBounds.end(),
+                [&objectName](const CollisionBounds& bounds)
+                {
+                    return bounds.objectName == objectName;
+                }),
+            g_CollisionBounds.end());
     }
 
     void RegisterCollisionTriangle(

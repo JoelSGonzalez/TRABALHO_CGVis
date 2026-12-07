@@ -31,10 +31,23 @@ namespace Scene
         glm::vec3 max;
     };
 
+    enum class InteractionTarget
+    {
+        None,
+        Window,
+        Door
+    };
+
     ObjModel LoadModel(
         const char* filename,
         const std::string& materialTextureDirectory = std::string());
     void LoadObjectInstances(const char* filename);
+    void ToggleFrontWindows();
+    void ToggleEntryDoor();
+    InteractionTarget InteractWithTarget(
+        const glm::vec3& origin,
+        const glm::vec3& direction,
+        float maxDistance);
     GLuint LoadTextureImage(
         const char* filename,
         GLenum wrapMode = GL_CLAMP_TO_EDGE,

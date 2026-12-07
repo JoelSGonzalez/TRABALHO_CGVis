@@ -268,6 +268,12 @@ int main(int argc, char* argv[])
     float previousFrameTime = static_cast<float>(glfwGetTime());
     while (!glfwWindowShouldClose(window))
     {
+        if (callbackContext.shadowMapsDirty)
+        {
+            ShadowMapping::Render(shadowResources, pointLightPositions);
+            callbackContext.shadowMapsDirty = false;
+        }
+
         const float currentFrameTime = static_cast<float>(glfwGetTime());
         const float deltaTime =
             std::min(currentFrameTime - previousFrameTime, 0.1f);
@@ -401,6 +407,31 @@ int main(int argc, char* argv[])
         glViewport(0, 0, outputWidth, outputHeight);
         DebugDisplay::ShowProjection(window);
         DebugDisplay::ShowFramesPerSecond(window);
+        if (outputWidth > 0 && outputHeight > 0)
+        {
+            const float outlineHalfWidth = 4.0f / outputWidth;
+            const float outlineHalfHeight = 4.0f / outputHeight;
+            const float crosshairHalfWidth = 2.0f / outputWidth;
+            const float crosshairHalfHeight = 2.0f / outputHeight;
+            TextRendering_PrintRectangle(
+                -outlineHalfWidth,
+                -outlineHalfHeight,
+                outlineHalfWidth,
+                outlineHalfHeight,
+                0.02f,
+                0.02f,
+                0.02f,
+                1.0f);
+            TextRendering_PrintRectangle(
+                -crosshairHalfWidth,
+                -crosshairHalfHeight,
+                crosshairHalfWidth,
+                crosshairHalfHeight,
+                1.0f,
+                1.0f,
+                1.0f,
+                1.0f);
+        }
         glfwSwapBuffers(window);
         glfwPollEvents();
     }

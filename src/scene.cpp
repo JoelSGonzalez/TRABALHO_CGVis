@@ -15,6 +15,7 @@
 #include <sstream>
 #include <stdexcept>
 
+#include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <stb_image.h>
@@ -61,6 +62,12 @@ namespace Scene
         std::map<std::string, std::vector<ObjectPlacement>>
             g_ObjectPlacements;
         std::map<std::string, glm::vec3> g_ObjectPivots;
+        std::array<bool, 4> g_WindowOpenStates = {{
+            false, false, false, false
+        }};
+        bool g_EntryDoorOpen = false;
+        constexpr float FrontWindowsOpenAngleDegrees = 45.0f;
+        constexpr float EntryDoorOpenAngleDegrees = 90.0f;
 
         struct SceneObjectInstance
         {
@@ -91,21 +98,64 @@ namespace Scene
             return instances;
         }
 
-        glm::mat4 GetInstanceModel(const SceneObjectInstance& instance)
+        glm::mat4 GetWindowGlassModel(size_t instanceIndex)
         {
+            const SceneObjectInstance& instance =
+                WindowGlassInstances()[instanceIndex];
             glm::mat4 model(1.0f);
-            model[0][0] = instance.scale.x;
-            model[1][1] = instance.scale.y;
-            model[2][2] = instance.scale.z;
-            model[3] = glm::vec4(instance.position, 1.0f);
+            if (g_WindowOpenStates[instanceIndex])
+            {
+                constexpr float DegreesToRadians =
+                    0.01745329251994329577f;
+                const glm::vec3 hinge =
+                    instance.position + glm::vec3(0.0f, instance.scale.y, 0.0f);
+                const float openAngle =
+                    instanceIndex < 3
+                    ? FrontWindowsOpenAngleDegrees
+                    : -FrontWindowsOpenAngleDegrees;
+                model = glm::translate(model, hinge);
+                model = glm::rotate(
+                    model,
+                    openAngle * DegreesToRadians,
+                    glm::vec3(1.0f, 0.0f, 0.0f));
+                model = glm::translate(
+                    model, glm::vec3(0.0f, -instance.scale.y, 0.0f));
+                model = glm::scale(model, instance.scale);
+                return model;
+            }
+
+            model = glm::translate(model, instance.position);
+            model = glm::scale(model, instance.scale);
             return model;
         }
 
-        glm::vec3 TransformInstancePoint(
-            const SceneObjectInstance& instance,
+        glm::vec3 TransformWindowGlassPoint(
+            size_t instanceIndex,
             const glm::vec3& point)
         {
-            return instance.position + instance.scale * point;
+            return glm::vec3(
+                GetWindowGlassModel(instanceIndex) * glm::vec4(point, 1.0f));
+        }
+
+        glm::mat4 GetEntryDoorModel(const SceneObject& object)
+        {
+            glm::mat4 model(1.0f);
+            if (!g_EntryDoorOpen)
+                return model;
+
+            constexpr float DegreesToRadians =
+                0.01745329251994329577f;
+            const glm::vec3 hinge(
+                (object.bboxMin.x + object.bboxMax.x) * 0.5f,
+                0.0f,
+                object.bboxMax.z);
+            model = glm::translate(model, hinge);
+            model = glm::rotate(
+                model,
+                EntryDoorOpenAngleDegrees * DegreesToRadians,
+                glm::vec3(0.0f, 1.0f, 0.0f));
+            model = glm::translate(model, -hinge);
+            return model;
         }
 
         glm::mat4 GetObjectPlacementModel(
@@ -145,6 +195,46 @@ namespace Scene
                 bounds.max = glm::max(bounds.max, transformed);
             }
             return bounds;
+        }
+
+        bool IntersectRayBounds(
+            const glm::vec3& origin,
+            const glm::vec3& direction,
+            const glm::vec3& minimum,
+            const glm::vec3& maximum,
+            float maxDistance,
+            float& distance)
+        {
+            float nearDistance = 0.0f;
+            float farDistance = maxDistance;
+            for (int axis = 0; axis < 3; ++axis)
+            {
+                if (std::abs(direction[axis]) <= 1e-6f)
+                {
+                    if (origin[axis] < minimum[axis] ||
+                        origin[axis] > maximum[axis])
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+
+                float first =
+                    (minimum[axis] - origin[axis]) / direction[axis];
+                float second =
+                    (maximum[axis] - origin[axis]) / direction[axis];
+                if (first > second)
+                    std::swap(first, second);
+                nearDistance = std::max(nearDistance, first);
+                farDistance = std::min(farDistance, second);
+                if (nearDistance > farDistance)
+                    return false;
+            }
+
+            if (farDistance < 0.0f)
+                return false;
+            distance = nearDistance >= 0.0f ? nearDistance : farDistance;
+            return distance <= maxDistance;
         }
 
         void IncludeBounds(Bounds& target, const Bounds& source)
@@ -191,16 +281,25 @@ namespace Scene
 
             if (object.name == "window_glass")
             {
-                for (const SceneObjectInstance& instance :
-                    WindowGlassInstances())
+                for (size_t instanceIndex = 0;
+                     instanceIndex < WindowGlassInstances().size();
+                     ++instanceIndex)
                 {
                     const Bounds instanceBounds = TransformBounds(
                         object.bboxMin,
                         object.bboxMax,
-                        GetInstanceModel(instance));
+                        GetWindowGlassModel(instanceIndex));
                     IncludeBounds(bounds, instanceBounds);
                 }
                 return bounds;
+            }
+
+            if (object.name == "main_entry_door_barrier")
+            {
+                return TransformBounds(
+                    object.bboxMin,
+                    object.bboxMax,
+                    GetEntryDoorModel(object));
             }
 
             const auto placements = g_ObjectPlacements.find(object.name);
@@ -227,16 +326,24 @@ namespace Scene
         {
             if (object.name == "window_glass")
             {
-                for (const SceneObjectInstance& instance :
-                    WindowGlassInstances())
+                for (size_t instanceIndex = 0;
+                     instanceIndex < WindowGlassInstances().size();
+                     ++instanceIndex)
                 {
                     const Bounds bounds = TransformBounds(
                         object.bboxMin,
                         object.bboxMax,
-                        GetInstanceModel(instance));
+                        GetWindowGlassModel(instanceIndex));
                     Movement::RegisterCollisionBounds(
                         object.name, bounds.min, bounds.max);
                 }
+                return;
+            }
+
+            if (object.name == "main_entry_door_barrier")
+            {
+                Movement::RegisterCollisionBounds(
+                    object.name, object.bboxMin, object.bboxMax);
                 return;
             }
 
@@ -258,6 +365,23 @@ namespace Scene
                 Movement::RegisterCollisionBounds(
                     object.name, bounds.min, bounds.max);
             }
+        }
+
+        void RefreshWindowCollisionBounds()
+        {
+            Movement::ClearCollisionBounds("window_glass");
+            for (const auto& entry : g_VirtualScene)
+            {
+                if (entry.second.name == "window_glass")
+                    RegisterSceneObjectCollisionBounds(entry.second);
+            }
+        }
+
+        void ToggleWindow(size_t instanceIndex)
+        {
+            g_WindowOpenStates[instanceIndex] =
+                !g_WindowOpenStates[instanceIndex];
+            RefreshWindowCollisionBounds();
         }
 
         bool IsPathDefinitionObject(const SceneObject& object)
@@ -873,6 +997,111 @@ namespace Scene
         return model;
     }
 
+    void ToggleFrontWindows()
+    {
+        const bool openAllFrontWindows =
+            !(g_WindowOpenStates[0] &&
+              g_WindowOpenStates[1] &&
+              g_WindowOpenStates[2]);
+        for (size_t instanceIndex = 0; instanceIndex < 3; ++instanceIndex)
+            g_WindowOpenStates[instanceIndex] = openAllFrontWindows;
+        RefreshWindowCollisionBounds();
+    }
+
+    void ToggleEntryDoor()
+    {
+        g_EntryDoorOpen = !g_EntryDoorOpen;
+    }
+
+    InteractionTarget InteractWithTarget(
+        const glm::vec3& origin,
+        const glm::vec3& direction,
+        float maxDistance)
+    {
+        const float directionLength = glm::length(direction);
+        if (directionLength <= 1e-6f || maxDistance <= 0.0f)
+            return InteractionTarget::None;
+
+        const glm::vec3 rayDirection = direction / directionLength;
+        const SceneObject* windowObject = nullptr;
+        const SceneObject* doorObject = nullptr;
+        for (const auto& entry : g_VirtualScene)
+        {
+            if (entry.second.name == "window_glass")
+                windowObject = &entry.second;
+            else if (entry.second.name == "main_entry_door_barrier")
+                doorObject = &entry.second;
+        }
+
+        InteractionTarget target = InteractionTarget::None;
+        float closestDistance = maxDistance;
+        size_t hitWindowIndex = 0;
+        if (windowObject != nullptr)
+        {
+            for (size_t instanceIndex = 0;
+                 instanceIndex < WindowGlassInstances().size();
+                 ++instanceIndex)
+            {
+                const glm::mat4 inverseModel =
+                    glm::inverse(GetWindowGlassModel(instanceIndex));
+                const glm::vec3 localOrigin = glm::vec3(
+                    inverseModel * glm::vec4(origin, 1.0f));
+                const glm::vec3 localDirection = glm::vec3(
+                    inverseModel * glm::vec4(rayDirection, 0.0f));
+                if (std::abs(localDirection.z) <= 1e-6f)
+                    continue;
+
+                const float distance =
+                    (windowObject->bboxMin.z - localOrigin.z) /
+                    localDirection.z;
+                if (distance < 0.0f || distance > closestDistance)
+                    continue;
+
+                const glm::vec3 localHit =
+                    localOrigin + localDirection * distance;
+                if (localHit.x < windowObject->bboxMin.x ||
+                    localHit.x > windowObject->bboxMax.x ||
+                    localHit.y < windowObject->bboxMin.y ||
+                    localHit.y > windowObject->bboxMax.y)
+                {
+                    continue;
+                }
+
+                closestDistance = distance;
+                hitWindowIndex = instanceIndex;
+                target = InteractionTarget::Window;
+            }
+        }
+
+        if (doorObject != nullptr)
+        {
+            const glm::mat4 inverseModel =
+                glm::inverse(GetEntryDoorModel(*doorObject));
+            const glm::vec3 localOrigin = glm::vec3(
+                inverseModel * glm::vec4(origin, 1.0f));
+            const glm::vec3 localDirection = glm::vec3(
+                inverseModel * glm::vec4(rayDirection, 0.0f));
+            float distance = 0.0f;
+            if (IntersectRayBounds(
+                    localOrigin,
+                    localDirection,
+                    doorObject->bboxMin,
+                    doorObject->bboxMax,
+                    maxDistance,
+                    distance) &&
+                distance <= closestDistance)
+            {
+                target = InteractionTarget::Door;
+            }
+        }
+
+        if (target == InteractionTarget::Window)
+            ToggleWindow(hitWindowIndex);
+        else if (target == InteractionTarget::Door)
+            ToggleEntryDoor();
+        return target;
+    }
+
     GLuint LoadTextureImage(
         const char* filename,
         GLenum wrapMode,
@@ -979,13 +1208,15 @@ namespace Scene
                 }
                 else if (object.name == "window_glass")
                 {
-                    for (const SceneObjectInstance& instance :
-                        WindowGlassInstances())
+                    for (size_t instanceIndex = 0;
+                         instanceIndex < WindowGlassInstances().size();
+                         ++instanceIndex)
                     {
                         addTransparentDraw(
                             object,
-                            GetInstanceModel(instance),
-                            TransformInstancePoint(instance, localCenter));
+                            GetWindowGlassModel(instanceIndex),
+                            TransformWindowGlassPoint(
+                                instanceIndex, localCenter));
                     }
                 }
                 else
@@ -994,6 +1225,17 @@ namespace Scene
                 }
                 continue;
             }
+            if (object.name == "main_entry_door_barrier")
+            {
+                DrawSceneObject(
+                    object,
+                    SPHERE,
+                    sphereTexture,
+                    uniforms,
+                    GetEntryDoorModel(object));
+                continue;
+            }
+
             const auto placements = g_ObjectPlacements.find(object.name);
             if (placements == g_ObjectPlacements.end())
             {
@@ -1049,6 +1291,21 @@ namespace Scene
             const SceneObject& object = entry.second;
             if (IsPathDefinitionObject(object) || object.opacity < 1.0f)
                 continue;
+
+            if (object.name == "main_entry_door_barrier")
+            {
+                const glm::mat4 model = GetEntryDoorModel(object);
+                glUniformMatrix4fv(
+                    modelUniform, 1, GL_FALSE, glm::value_ptr(model));
+                glBindVertexArray(object.vertexArrayObjectId);
+                glDrawElements(
+                    object.renderingMode,
+                    static_cast<GLsizei>(object.numIndices),
+                    GL_UNSIGNED_INT,
+                    reinterpret_cast<void*>(
+                        object.firstIndex * sizeof(GLuint)));
+                continue;
+            }
 
             const auto placements = g_ObjectPlacements.find(object.name);
             const glm::vec3* pivot = placements == g_ObjectPlacements.end()
