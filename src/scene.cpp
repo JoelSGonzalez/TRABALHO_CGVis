@@ -66,6 +66,7 @@ namespace Scene
         std::array<bool, 4> g_WindowOpenStates = {{
             false, false, false, false
         }};
+        constexpr size_t InteractableWindowCount = 2;
         bool g_EntryDoorOpen = false;
         constexpr float FrontWindowsOpenAngleDegrees = 45.0f;
         constexpr float EntryDoorOpenAngleDegrees = 90.0f;
@@ -400,8 +401,17 @@ namespace Scene
 
         void ToggleWindow(size_t instanceIndex)
         {
-            g_WindowOpenStates[instanceIndex] =
-                !g_WindowOpenStates[instanceIndex];
+            if (instanceIndex >= InteractableWindowCount)
+                return;
+
+            const bool openWindows =
+                !(g_WindowOpenStates[0] && g_WindowOpenStates[1]);
+            for (size_t windowIndex = 0;
+                 windowIndex < InteractableWindowCount;
+                 ++windowIndex)
+            {
+                g_WindowOpenStates[windowIndex] = openWindows;
+            }
             RefreshWindowCollisionBounds();
         }
 
@@ -1022,9 +1032,10 @@ namespace Scene
     {
         const bool openAllFrontWindows =
             !(g_WindowOpenStates[0] &&
-              g_WindowOpenStates[1] &&
-              g_WindowOpenStates[2]);
-        for (size_t instanceIndex = 0; instanceIndex < 3; ++instanceIndex)
+              g_WindowOpenStates[1]);
+        for (size_t instanceIndex = 0;
+             instanceIndex < InteractableWindowCount;
+             ++instanceIndex)
             g_WindowOpenStates[instanceIndex] = openAllFrontWindows;
         RefreshWindowCollisionBounds();
     }
@@ -1097,7 +1108,7 @@ namespace Scene
         if (windowObject != nullptr)
         {
             for (size_t instanceIndex = 0;
-                 instanceIndex < WindowGlassInstances().size();
+                 instanceIndex < InteractableWindowCount;
                  ++instanceIndex)
             {
                 const glm::mat4 inverseModel =
@@ -1189,7 +1200,7 @@ namespace Scene
         if (hit.target == InteractionTarget::Window)
         {
             objectName = "window_glass";
-            if (hit.instanceIndex >= WindowGlassInstances().size())
+            if (hit.instanceIndex >= InteractableWindowCount)
                 return;
             model = GetWindowGlassModel(hit.instanceIndex);
         }

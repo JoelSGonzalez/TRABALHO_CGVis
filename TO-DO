@@ -18,9 +18,9 @@
   - [ ] Monster hunts the player.
 
 ## Monster & Window Fixes
-- [ ] Keep all windows except the front windows permanently closed.
-  - [ ] Exclude permanently closed windows from raycast picking.
-- [ ] Make both front windows open and close simultaneously.
+- [x] Keep all windows except the two nearest the entry door permanently closed.
+  - [x] Exclude permanently closed windows from raycast picking.
+- [x] Make the two windows nearest the entry door open and close simultaneously.
 - [ ] Add a window-closed timer:
   - [ ] Track how long the windows have remained closed.
   - [ ] Slowly decrease the timer while the windows are open.
