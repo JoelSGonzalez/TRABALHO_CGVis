@@ -8,11 +8,14 @@
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <limits>
 #include <map>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <stb_image.h>
 
@@ -48,6 +51,16 @@ namespace Scene
         };
 
         std::map<std::string, SceneObject> g_VirtualScene;
+
+        struct ObjectPlacement
+        {
+            glm::vec3 center;
+            float rotationYDegrees;
+        };
+
+        std::map<std::string, std::vector<ObjectPlacement>>
+            g_ObjectPlacements;
+        std::map<std::string, glm::vec3> g_ObjectPivots;
 
         struct SceneObjectInstance
         {
@@ -95,25 +108,155 @@ namespace Scene
             return instance.position + instance.scale * point;
         }
 
+        glm::mat4 GetObjectPlacementModel(
+            const ObjectPlacement& placement,
+            const glm::vec3& pivot)
+        {
+            constexpr float DegreesToRadians =
+                0.01745329251994329577f;
+            glm::mat4 model(1.0f);
+            model = glm::translate(model, placement.center);
+            model = glm::rotate(
+                model,
+                placement.rotationYDegrees * DegreesToRadians,
+                glm::vec3(0.0f, 1.0f, 0.0f));
+            model = glm::translate(model, -pivot);
+            return model;
+        }
+
+        Bounds TransformBounds(
+            const glm::vec3& minimum,
+            const glm::vec3& maximum,
+            const glm::mat4& model)
+        {
+            Bounds bounds = {
+                glm::vec3(std::numeric_limits<float>::max()),
+                glm::vec3(std::numeric_limits<float>::lowest())
+            };
+            for (int corner = 0; corner < 8; ++corner)
+            {
+                const glm::vec3 point(
+                    (corner & 1) != 0 ? maximum.x : minimum.x,
+                    (corner & 2) != 0 ? maximum.y : minimum.y,
+                    (corner & 4) != 0 ? maximum.z : minimum.z);
+                const glm::vec3 transformed =
+                    glm::vec3(model * glm::vec4(point, 1.0f));
+                bounds.min = glm::min(bounds.min, transformed);
+                bounds.max = glm::max(bounds.max, transformed);
+            }
+            return bounds;
+        }
+
+        void IncludeBounds(Bounds& target, const Bounds& source)
+        {
+            target.min = glm::min(target.min, source.min);
+            target.max = glm::max(target.max, source.max);
+        }
+
+        glm::vec3 GetShapeBoundsCenter(
+            const ObjModel& model,
+            const tinyobj::shape_t& shape)
+        {
+            glm::vec3 minimum(std::numeric_limits<float>::max());
+            glm::vec3 maximum(std::numeric_limits<float>::lowest());
+            for (const tinyobj::index_t& index : shape.mesh.indices)
+            {
+                const glm::vec3 point(
+                    model.attrib.vertices[3 * index.vertex_index],
+                    model.attrib.vertices[3 * index.vertex_index + 1],
+                    model.attrib.vertices[3 * index.vertex_index + 2]);
+                minimum = glm::min(minimum, point);
+                maximum = glm::max(maximum, point);
+            }
+            return (minimum + maximum) * 0.5f;
+        }
+
+        bool IsRepeatedInstanceCopy(const std::string& shapeName)
+        {
+            for (const auto& entry : g_ObjectPlacements)
+            {
+                const std::string prefix = entry.first + ".";
+                if (shapeName.compare(0, prefix.size(), prefix) == 0)
+                    return true;
+            }
+            return false;
+        }
+
+        Bounds GetObjectWorldBounds(const SceneObject& object)
+        {
+            Bounds bounds = {
+                glm::vec3(std::numeric_limits<float>::max()),
+                glm::vec3(std::numeric_limits<float>::lowest())
+            };
+
+            if (object.name == "window_glass")
+            {
+                for (const SceneObjectInstance& instance :
+                    WindowGlassInstances())
+                {
+                    const Bounds instanceBounds = TransformBounds(
+                        object.bboxMin,
+                        object.bboxMax,
+                        GetInstanceModel(instance));
+                    IncludeBounds(bounds, instanceBounds);
+                }
+                return bounds;
+            }
+
+            const auto placements = g_ObjectPlacements.find(object.name);
+            if (placements == g_ObjectPlacements.end())
+            {
+                bounds.min = object.bboxMin;
+                bounds.max = object.bboxMax;
+                return bounds;
+            }
+
+            const glm::vec3& pivot = g_ObjectPivots.at(object.name);
+            for (const ObjectPlacement& placement : placements->second)
+            {
+                const Bounds instanceBounds = TransformBounds(
+                    object.bboxMin,
+                    object.bboxMax,
+                    GetObjectPlacementModel(placement, pivot));
+                IncludeBounds(bounds, instanceBounds);
+            }
+            return bounds;
+        }
+
         void RegisterSceneObjectCollisionBounds(const SceneObject& object)
         {
-            if (object.name != "window_glass")
+            if (object.name == "window_glass")
+            {
+                for (const SceneObjectInstance& instance :
+                    WindowGlassInstances())
+                {
+                    const Bounds bounds = TransformBounds(
+                        object.bboxMin,
+                        object.bboxMax,
+                        GetInstanceModel(instance));
+                    Movement::RegisterCollisionBounds(
+                        object.name, bounds.min, bounds.max);
+                }
+                return;
+            }
+
+            const auto placements = g_ObjectPlacements.find(object.name);
+            if (placements == g_ObjectPlacements.end())
             {
                 Movement::RegisterCollisionBounds(
                     object.name, object.bboxMin, object.bboxMax);
                 return;
             }
 
-            for (const SceneObjectInstance& instance : WindowGlassInstances())
+            const glm::vec3& pivot = g_ObjectPivots.at(object.name);
+            for (const ObjectPlacement& placement : placements->second)
             {
-                const glm::vec3 minimum =
-                    TransformInstancePoint(instance, object.bboxMin);
-                const glm::vec3 maximum =
-                    TransformInstancePoint(instance, object.bboxMax);
+                const Bounds bounds = TransformBounds(
+                    object.bboxMin,
+                    object.bboxMax,
+                    GetObjectPlacementModel(placement, pivot));
                 Movement::RegisterCollisionBounds(
-                    object.name,
-                    glm::min(minimum, maximum),
-                    glm::max(minimum, maximum));
+                    object.name, bounds.min, bounds.max);
             }
         }
 
@@ -328,6 +471,22 @@ namespace Scene
                  ++shapeIndex)
             {
                 const tinyobj::shape_t& shape = model.shapes[shapeIndex];
+                if (IsRepeatedInstanceCopy(shape.name))
+                    continue;
+
+                if (g_ObjectPlacements.find(shape.name) !=
+                    g_ObjectPlacements.end())
+                {
+                    if (shape.mesh.indices.empty())
+                    {
+                        throw std::runtime_error(
+                            "Cannot instance an empty scene object: " +
+                            shape.name);
+                    }
+                    g_ObjectPivots[shape.name] =
+                        GetShapeBoundsCenter(model, shape);
+                }
+
                 const size_t triangleCount =
                     shape.mesh.num_face_vertices.size();
                 std::map<int, std::vector<size_t>> trianglesByMaterial;
@@ -471,6 +630,16 @@ namespace Scene
                 }
             }
 
+            for (const auto& entry : g_ObjectPlacements)
+            {
+                if (g_ObjectPivots.find(entry.first) == g_ObjectPivots.end())
+                {
+                    throw std::runtime_error(
+                        "Cannot find source object for instances: " +
+                        entry.first);
+                }
+            }
+
             GLuint modelBuffer = 0;
             glGenBuffers(1, &modelBuffer);
             glBindBuffer(GL_ARRAY_BUFFER, modelBuffer);
@@ -602,6 +771,60 @@ namespace Scene
             std::printf("- Objeto '%s'\n", shape.name.c_str());
         }
         std::printf("OK.\n");
+    }
+
+    void LoadObjectInstances(const char* filename)
+    {
+        std::ifstream input(filename);
+        if (!input)
+        {
+            throw std::runtime_error(
+                std::string("Cannot open object instance file: ") + filename);
+        }
+
+        std::map<std::string, std::vector<ObjectPlacement>> placements;
+        std::string line;
+        size_t lineNumber = 0;
+        while (std::getline(input, line))
+        {
+            ++lineNumber;
+            const size_t commentPosition = line.find('#');
+            if (commentPosition != std::string::npos)
+                line.erase(commentPosition);
+
+            std::istringstream row(line);
+            std::string objectName;
+            if (!(row >> objectName))
+                continue;
+
+            ObjectPlacement placement;
+            std::string extra;
+            if (!(row >> placement.center.x
+                      >> placement.center.y
+                      >> placement.center.z
+                      >> placement.rotationYDegrees) ||
+                (row >> extra))
+            {
+                std::ostringstream error;
+                error << "Invalid object instance at "
+                    << filename << ":" << lineNumber;
+                throw std::runtime_error(error.str());
+            }
+            placements[objectName].push_back(placement);
+        }
+        if (input.bad())
+        {
+            throw std::runtime_error(
+                std::string("Error reading object instance file: ") + filename);
+        }
+        if (placements.empty())
+        {
+            throw std::runtime_error(
+                std::string("Object instance file is empty: ") + filename);
+        }
+
+        g_ObjectPlacements.swap(placements);
+        g_ObjectPivots.clear();
     }
 
     ObjModel LoadModel(
@@ -736,7 +959,25 @@ namespace Scene
             {
                 const glm::vec3 localCenter =
                     (object.bboxMin + object.bboxMax) * 0.5f;
-                if (object.name == "window_glass")
+                const auto placements =
+                    g_ObjectPlacements.find(object.name);
+                if (placements != g_ObjectPlacements.end())
+                {
+                    const glm::vec3& pivot =
+                        g_ObjectPivots.at(object.name);
+                    for (const ObjectPlacement& placement :
+                        placements->second)
+                    {
+                        const glm::mat4 model =
+                            GetObjectPlacementModel(placement, pivot);
+                        addTransparentDraw(
+                            object,
+                            model,
+                            glm::vec3(
+                                model * glm::vec4(localCenter, 1.0f)));
+                    }
+                }
+                else if (object.name == "window_glass")
                 {
                     for (const SceneObjectInstance& instance :
                         WindowGlassInstances())
@@ -753,8 +994,24 @@ namespace Scene
                 }
                 continue;
             }
-            DrawSceneObject(
-                object, SPHERE, sphereTexture, uniforms, identity);
+            const auto placements = g_ObjectPlacements.find(object.name);
+            if (placements == g_ObjectPlacements.end())
+            {
+                DrawSceneObject(
+                    object, SPHERE, sphereTexture, uniforms, identity);
+                continue;
+            }
+
+            const glm::vec3& pivot = g_ObjectPivots.at(object.name);
+            for (const ObjectPlacement& placement : placements->second)
+            {
+                DrawSceneObject(
+                    object,
+                    SPHERE,
+                    sphereTexture,
+                    uniforms,
+                    GetObjectPlacementModel(placement, pivot));
+            }
         }
 
         std::sort(
@@ -786,22 +1043,36 @@ namespace Scene
 
     void RenderShadowCasters(GLint modelUniform)
     {
-        const glm::mat4 model(1.0f);
-        glUniformMatrix4fv(
-            modelUniform, 1, GL_FALSE, glm::value_ptr(model));
+        const glm::mat4 identity(1.0f);
         for (const auto& entry : g_VirtualScene)
         {
             const SceneObject& object = entry.second;
             if (IsPathDefinitionObject(object) || object.opacity < 1.0f)
                 continue;
 
-            glBindVertexArray(object.vertexArrayObjectId);
-            glDrawElements(
-                object.renderingMode,
-                static_cast<GLsizei>(object.numIndices),
-                GL_UNSIGNED_INT,
-                reinterpret_cast<void*>(
-                    object.firstIndex * sizeof(GLuint)));
+            const auto placements = g_ObjectPlacements.find(object.name);
+            const glm::vec3* pivot = placements == g_ObjectPlacements.end()
+                ? nullptr
+                : &g_ObjectPivots.at(object.name);
+            const size_t instanceCount = placements == g_ObjectPlacements.end()
+                ? 1
+                : placements->second.size();
+            for (size_t instance = 0; instance < instanceCount; ++instance)
+            {
+                const glm::mat4 model = pivot == nullptr
+                    ? identity
+                    : GetObjectPlacementModel(
+                        placements->second[instance], *pivot);
+                glUniformMatrix4fv(
+                    modelUniform, 1, GL_FALSE, glm::value_ptr(model));
+                glBindVertexArray(object.vertexArrayObjectId);
+                glDrawElements(
+                    object.renderingMode,
+                    static_cast<GLsizei>(object.numIndices),
+                    GL_UNSIGNED_INT,
+                    reinterpret_cast<void*>(
+                        object.firstIndex * sizeof(GLuint)));
+            }
         }
         glBindVertexArray(0);
     }
@@ -817,8 +1088,7 @@ namespace Scene
 
         for (const auto& entry : g_VirtualScene)
         {
-            bounds.min = glm::min(bounds.min, entry.second.bboxMin);
-            bounds.max = glm::max(bounds.max, entry.second.bboxMax);
+            IncludeBounds(bounds, GetObjectWorldBounds(entry.second));
         }
         return bounds;
     }
@@ -836,8 +1106,7 @@ namespace Scene
             if (object.name != objectName)
                 continue;
 
-            bounds.min = glm::min(bounds.min, object.bboxMin);
-            bounds.max = glm::max(bounds.max, object.bboxMax);
+            IncludeBounds(bounds, GetObjectWorldBounds(object));
             foundObject = true;
         }
         if (!foundObject)

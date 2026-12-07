@@ -34,6 +34,7 @@ namespace Scene
     ObjModel LoadModel(
         const char* filename,
         const std::string& materialTextureDirectory = std::string());
+    void LoadObjectInstances(const char* filename);
     GLuint LoadTextureImage(
         const char* filename,
         GLenum wrapMode = GL_CLAMP_TO_EDGE,

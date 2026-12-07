@@ -1,0 +1,8 @@
+# object_name center_x center_y center_z rotation_y_degrees
+# Positions preserve the current OBJ placements; rotation is around the object center.
+Desk -0.272541 0.373140 -2.706822 0
+Desk -0.237970 0.381291 -0.364863 180
+Desk -1.831629 0.376088 -0.610286 90
+wardrobe 1.480826 1.027885 -4.764493 0
+wardrobe 1.480794 1.027885 -2.610441 180
+wardrobe 3.986605 1.027885 -4.764493 0

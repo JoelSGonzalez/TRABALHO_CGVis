@@ -115,13 +115,22 @@ int main(int argc, char* argv[])
 #endif
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    const int windowWidth = 1920;
-    const int windowHeight = 1080;
+    GLFWmonitor* primaryMonitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode* videoMode = primaryMonitor == nullptr
+        ? nullptr
+        : glfwGetVideoMode(primaryMonitor);
+    if (videoMode == nullptr)
+    {
+        glfwTerminate();
+        std::fprintf(stderr, "ERROR: primary monitor video mode unavailable.\n");
+        std::exit(EXIT_FAILURE);
+    }
+
     GLFWwindow* window = glfwCreateWindow(
-        windowWidth,
-        windowHeight,
+        videoMode->width,
+        videoMode->height,
         "INF01047 - Seu Cartao - Seu Nome",
-        nullptr,
+        primaryMonitor,
         nullptr);
     if (window == nullptr)
     {
@@ -177,10 +186,20 @@ int main(int argc, char* argv[])
         GL_REPEAT,
         2);
 
+    const std::string sceneInstancesPath =
+        ProjectPaths::Resolve("data/scene_instances.txt");
+    Scene::LoadObjectInstances(sceneInstancesPath.c_str());
     const std::string architecturePath =
         ProjectPaths::Resolve("data/architecture.obj");
-    const Scene::ObjModel architectureModel =
-        Scene::LoadModel(architecturePath.c_str(), "data");
+    const float cementStartZ = [&architecturePath]()
+    {
+        const Scene::ObjModel architectureModel =
+            Scene::LoadModel(architecturePath.c_str(), "data");
+        return Scene::FindNearFloorEdgeZ(
+            architectureModel,
+            "Cement",
+            Movement::GetCameraPosition().z);
+    }();
     const std::string entryDoorBarrierPath =
         ProjectPaths::Resolve("data/entry_door_barrier.obj");
     Scene::LoadModel(entryDoorBarrierPath.c_str(), "data");
@@ -226,10 +245,6 @@ int main(int argc, char* argv[])
 
     ShadowMapping::Resources shadowResources;
     ShadowMapping::Initialize(shadowResources);
-    const float cementStartZ = Scene::FindNearFloorEdgeZ(
-        architectureModel,
-        "Cement",
-        Movement::GetCameraPosition().z);
     const float yardGrassBoundaryX =
         Scene::GetObjectBounds("Grass").min.x;
     Scene::PrintVirtualObjectPosition("NPC_starting_point_corridor");
