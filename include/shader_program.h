@@ -29,6 +29,7 @@ namespace ShaderProgram
         GLint directionalShadowMatrix;
         GLint pointShadowFarPlane;
         GLint shadowReceiver;
+        GLint shadowsEnabled;
         GLint fogCementStartZ;
         GLint fogYardBoundaryX;
         GLint fogStartOffset;

@@ -27,11 +27,16 @@ const GLchar* const textvertexshader_source = ""
 const GLchar* const textfragmentshader_source = ""
 "#version 330\n"
 "uniform sampler2D tex;\n"
+"uniform vec4 textColor;\n"
+"uniform int solidColor;\n"
 "in vec2 texCoords;\n"
 "out vec4 fragColor;\n"
 "void main()\n"
 "{\n"
-    "fragColor = vec4(0, 0, 0, texture(tex, texCoords).r);\n"
+    "if (solidColor != 0)\n"
+    "    fragColor = textColor;\n"
+    "else\n"
+    "    fragColor = vec4(textColor.rgb, textColor.a * texture(tex, texCoords).r);\n"
 "}\n"
 "\0";
 
@@ -86,6 +91,8 @@ GLuint textVAO;
 GLuint textVBO;
 GLuint textprogram_id;
 GLuint texttexture_id;
+GLint textColorUniform;
+GLint solidColorUniform;
 
 void TextRendering_Init()
 {
@@ -116,6 +123,8 @@ void TextRendering_Init()
 
     GLuint texttex_uniform;
     texttex_uniform = glGetUniformLocation(textprogram_id, "tex");
+    textColorUniform = glGetUniformLocation(textprogram_id, "textColor");
+    solidColorUniform = glGetUniformLocation(textprogram_id, "solidColor");
     glCheckError();
 
     GLuint textureunit = 31;
@@ -212,6 +221,8 @@ void TextRendering_PrintString(
         glBindBuffer(GL_ARRAY_BUFFER, 0);
 
         glUseProgram(textprogram_id);
+        glUniform1i(solidColorUniform, GL_FALSE);
+        glUniform4f(textColorUniform, 0.0f, 0.0f, 0.0f, 1.0f);
         glBindVertexArray(textVAO);
 
         glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -224,6 +235,75 @@ void TextRendering_PrintString(
 
         x += (glyph->advance_x * sx);
     }
+}
+
+float TextRendering_StringWidth(
+    GLFWwindow* window,
+    const std::string& text,
+    float scale)
+{
+    int width = 0;
+    int height = 0;
+    glfwGetWindowSize(window, &width, &height);
+    if (width == 0 || height == 0)
+        return 0.0f;
+
+    const float sx = scale * textscale / width;
+    float textWidth = 0.0f;
+    for (size_t i = 0; i < text.size(); ++i)
+    {
+        texture_glyph_t* glyph = 0;
+        for (size_t j = 0; j < dejavufont.glyphs_count; ++j)
+        {
+            if (dejavufont.glyphs[j].codepoint ==
+                static_cast<uint32_t>(text[i]))
+            {
+                glyph = &dejavufont.glyphs[j];
+                break;
+            }
+        }
+        if (glyph == 0)
+            continue;
+
+        textWidth += glyph->kerning[0].kerning;
+        textWidth += glyph->advance_x * sx;
+    }
+    return textWidth;
+}
+
+void TextRendering_PrintRectangle(
+    float left,
+    float bottom,
+    float right,
+    float top,
+    float red,
+    float green,
+    float blue,
+    float opacity)
+{
+    const float data[] = {
+        left, top, 0.0f, 0.0f,
+        left, bottom, 0.0f, 0.0f,
+        right, bottom, 0.0f, 0.0f,
+        left, top, 0.0f, 0.0f,
+        right, bottom, 0.0f, 0.0f,
+        right, top, 0.0f, 0.0f
+    };
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthFunc(GL_ALWAYS);
+    glBindBuffer(GL_ARRAY_BUFFER, textVBO);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(data), data);
+    glUseProgram(textprogram_id);
+    glUniform1i(solidColorUniform, GL_TRUE);
+    glUniform4f(textColorUniform, red, green, blue, opacity);
+    glBindVertexArray(textVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glDepthFunc(GL_LESS);
+    glDisable(GL_BLEND);
 }
 
 float TextRendering_LineHeight(GLFWwindow* window)

@@ -13,7 +13,6 @@ namespace DebugDisplay
         glm::mat4 view,
         glm::mat4 model,
         glm::vec4 modelPoint);
-    void ShowEulerAngles(GLFWwindow* window);
     void ShowProjection(GLFWwindow* window);
     void ShowFramesPerSecond(GLFWwindow* window);
 }

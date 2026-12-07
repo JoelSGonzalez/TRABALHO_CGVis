@@ -45,6 +45,7 @@ uniform vec3 fog_color;
 uniform mat4 directional_shadow_matrix;
 uniform float point_shadow_far_plane;
 uniform int shadow_receiver;
+uniform int shadows_enabled;
 
 // Parâmetros da axis-aligned bounding box (AABB) do modelo
 uniform vec4 bbox_min;
@@ -260,7 +261,7 @@ void main()
         vec3 thisPointLighting = point_light_color * point_light_intensity *
             attenuation * (diffuseReflectance * pointDiffuse +
                            specularReflectance * pointSpecular);
-        if (shadow_receiver != 0)
+        if (shadow_receiver != 0 && shadows_enabled != 0)
         {
             thisPointLighting *= PointShadowVisibility(
                 p.xyz,
@@ -275,7 +276,7 @@ void main()
         ? texture(EmissiveTexture, texcoords).rgb
         : vec3(0.0);
 
-    if (shadow_receiver != 0)
+    if (shadow_receiver != 0 && shadows_enabled != 0)
         defaultLighting *= DirectionalShadowVisibility(p.xyz, n);
 
     color.rgb = ambient + defaultLighting + pointLighting + emissive;

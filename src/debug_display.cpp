@@ -9,6 +9,30 @@
 
 namespace DebugDisplay
 {
+    namespace
+    {
+        void PrintOverlayPanel(
+            GLFWwindow* window,
+            float left,
+            float bottom,
+            float right,
+            float top)
+        {
+            const float border = TextRendering_CharWidth(window) * 0.3f;
+            TextRendering_PrintRectangle(
+                left, bottom, right, top, 0.06f, 0.08f, 0.12f, 0.92f);
+            TextRendering_PrintRectangle(
+                left + border,
+                bottom + border,
+                right - border,
+                top - border,
+                0.94f,
+                0.93f,
+                0.86f,
+                0.82f);
+        }
+    }
+
     void ShowModelViewProjection(
         GLFWwindow* window,
         glm::mat4 projection,
@@ -121,29 +145,6 @@ namespace DebugDisplay
             1.0f);
     }
 
-    void ShowEulerAngles(GLFWwindow* window)
-    {
-        if (!Movement::ShowsInfoText())
-            return;
-
-        const float padding = TextRendering_LineHeight(window);
-        char buffer[80];
-        float angleX = 0.0f;
-        float angleY = 0.0f;
-        float angleZ = 0.0f;
-        Movement::GetEulerAngles(angleX, angleY, angleZ);
-        std::snprintf(
-            buffer,
-            sizeof(buffer),
-            "Euler Angles rotation matrix = Z(%.2f)*Y(%.2f)*X(%.2f)\n",
-            angleZ,
-            angleY,
-            angleX);
-        TextRendering_PrintString(
-            window, buffer, -1.0f + padding / 10, -1.0f + 2 * padding / 10,
-            1.0f);
-    }
-
     void ShowProjection(GLFWwindow* window)
     {
         if (!Movement::ShowsInfoText())
@@ -151,22 +152,37 @@ namespace DebugDisplay
 
         const float lineHeight = TextRendering_LineHeight(window);
         const float charWidth = TextRendering_CharWidth(window);
+        const char* projection = Movement::UsesPerspectiveProjection()
+            ? "Perspective"
+            : "Orthographic";
+        const float textWidth =
+            TextRendering_StringWidth(window, projection, 1.0f);
+        const float horizontalPadding = charWidth;
+        const float verticalPadding = lineHeight * 0.15f;
+        const float x = 1.0f - textWidth - horizontalPadding;
+        const float y = -1.0f + 2 * lineHeight / 10;
+        PrintOverlayPanel(
+            window,
+            x - horizontalPadding,
+            y - verticalPadding,
+            1.0f,
+            y + lineHeight + verticalPadding);
         if (Movement::UsesPerspectiveProjection())
         {
             TextRendering_PrintString(
                 window,
-                "Perspective",
-                1.0f - 13 * charWidth,
-                -1.0f + 2 * lineHeight / 10,
+                projection,
+                x,
+                y,
                 1.0f);
         }
         else
         {
             TextRendering_PrintString(
                 window,
-                "Orthographic",
-                1.0f - 13 * charWidth,
-                -1.0f + 2 * lineHeight / 10,
+                projection,
+                x,
+                y,
                 1.0f);
         }
     }
@@ -179,29 +195,35 @@ namespace DebugDisplay
         static float oldSeconds = static_cast<float>(glfwGetTime());
         static int elapsedFrames = 0;
         static char buffer[20] = "?? fps";
-        static int characterCount = 7;
-
         ++elapsedFrames;
         const float seconds = static_cast<float>(glfwGetTime());
         const float elapsedSeconds = seconds - oldSeconds;
         if (elapsedSeconds > 1.0f)
         {
-            characterCount = std::snprintf(
-                buffer,
-                sizeof(buffer),
-                "%.2f fps",
-                elapsedFrames / elapsedSeconds);
+            std::snprintf(
+                buffer, sizeof(buffer), "%.2f fps", elapsedFrames / elapsedSeconds);
             oldSeconds = seconds;
             elapsedFrames = 0;
         }
 
         const float lineHeight = TextRendering_LineHeight(window);
         const float charWidth = TextRendering_CharWidth(window);
+        const float horizontalPadding = charWidth;
+        const float verticalPadding = lineHeight * 0.15f;
+        const float textWidth = TextRendering_StringWidth(window, buffer, 1.0f);
+        const float x = 1.0f - textWidth - horizontalPadding;
+        const float y = 1.0f - lineHeight;
+        PrintOverlayPanel(
+            window,
+            x - horizontalPadding,
+            y - verticalPadding,
+            1.0f,
+            1.0f);
         TextRendering_PrintString(
             window,
             buffer,
-            1.0f - (characterCount + 1) * charWidth,
-            1.0f - lineHeight,
+            x,
+            y,
             1.0f);
     }
 }

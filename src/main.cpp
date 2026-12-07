@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <stdexcept>
 #include <string>
 
 #include <glad/glad.h>
@@ -28,6 +29,74 @@ namespace
     constexpr float FogEndDistance = 3.1f;
     constexpr float FogDensity = 1.2f;
     const glm::vec3 FogColor(0.001f, 0.0009f, 0.0012f);
+
+    struct RenderTarget
+    {
+        GLuint framebuffer;
+        GLuint colorTexture;
+        GLuint depthBuffer;
+        int width;
+        int height;
+    };
+
+    void ResizeRenderTarget(RenderTarget& target, int width, int height)
+    {
+        if (target.framebuffer == 0)
+        {
+            glGenFramebuffers(1, &target.framebuffer);
+            glGenTextures(1, &target.colorTexture);
+            glGenRenderbuffers(1, &target.depthBuffer);
+        }
+
+        if (target.width == width && target.height == height)
+            return;
+
+        target.width = width;
+        target.height = height;
+        GLint previousActiveTexture = GL_TEXTURE0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActiveTexture);
+        glActiveTexture(GL_TEXTURE0);
+        GLint previousTexture = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+        glBindTexture(GL_TEXTURE_2D, target.colorTexture);
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA8,
+            width,
+            height,
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            nullptr);
+        glBindTexture(GL_TEXTURE_2D, previousTexture);
+        glActiveTexture(previousActiveTexture);
+
+        glBindRenderbuffer(GL_RENDERBUFFER, target.depthBuffer);
+        glRenderbufferStorage(
+            GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+        glFramebufferTexture2D(
+            GL_FRAMEBUFFER,
+            GL_COLOR_ATTACHMENT0,
+            GL_TEXTURE_2D,
+            target.colorTexture,
+            0);
+        glFramebufferRenderbuffer(
+            GL_FRAMEBUFFER,
+            GL_DEPTH_ATTACHMENT,
+            GL_RENDERBUFFER,
+            target.depthBuffer);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) !=
+            GL_FRAMEBUFFER_COMPLETE)
+        {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            throw std::runtime_error(
+                "Reduced-resolution framebuffer is incomplete.");
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
 }
 
 int main(int argc, char* argv[])
@@ -170,6 +239,10 @@ int main(int argc, char* argv[])
     glCullFace(GL_BACK);
     glFrontFace(GL_CCW);
     ShadowMapping::Render(shadowResources, pointLightPositions);
+    RenderTarget renderTarget = {};
+    std::fprintf(
+        stdout,
+        "Rendering mode: shadows, half resolution (B cycles modes)\n");
 
     float previousFrameTime = static_cast<float>(glfwGetTime());
     while (!glfwWindowShouldClose(window))
@@ -184,6 +257,36 @@ int main(int argc, char* argv[])
         const glm::vec3 cameraPosition = Movement::GetCameraPosition();
         PlayerHitbox::Update(cameraPosition);
         const glm::vec3 cameraFront = Movement::GetCameraFront();
+        int outputWidth = 0;
+        int outputHeight = 0;
+        glfwGetFramebufferSize(window, &outputWidth, &outputHeight);
+        const WindowCallbacks::RenderMode renderMode =
+            callbackContext.renderMode;
+        const bool shadowsEnabled =
+            renderMode == WindowCallbacks::RenderMode::ShadowsFullResolution ||
+            renderMode == WindowCallbacks::RenderMode::ShadowsReducedResolution;
+        const bool reducedResolution =
+            renderMode ==
+                WindowCallbacks::RenderMode::NoShadowsReducedResolution ||
+            renderMode ==
+                WindowCallbacks::RenderMode::ShadowsReducedResolution;
+        const int renderWidth = reducedResolution
+            ? std::max(outputWidth / 2, 1)
+            : outputWidth;
+        const int renderHeight = reducedResolution
+            ? std::max(outputHeight / 2, 1)
+            : outputHeight;
+
+        if (reducedResolution)
+        {
+            ResizeRenderTarget(renderTarget, renderWidth, renderHeight);
+            glBindFramebuffer(GL_FRAMEBUFFER, renderTarget.framebuffer);
+        }
+        else
+        {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        }
+        glViewport(0, 0, renderWidth, renderHeight);
 
         const float inverseGamma = 1.0f / 2.2f;
         glClearColor(
@@ -193,6 +296,7 @@ int main(int argc, char* argv[])
             1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(shaderProgram.id);
+        glUniform1i(uniforms.shadowsEnabled, shadowsEnabled ? 1 : 0);
 
         const glm::vec3 cameraUp(0.0f, 1.0f, 0.0f);
         const glm::mat4 view = glm::lookAt(
@@ -256,13 +360,36 @@ int main(int argc, char* argv[])
 
         Scene::Render(view, uniforms, textureImage0);
         NPC::Draw();
-        DebugDisplay::ShowEulerAngles(window);
+        if (reducedResolution)
+        {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, renderTarget.framebuffer);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+            glBlitFramebuffer(
+                0,
+                0,
+                renderWidth,
+                renderHeight,
+                0,
+                0,
+                outputWidth,
+                outputHeight,
+                GL_COLOR_BUFFER_BIT,
+                GL_LINEAR);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, outputWidth, outputHeight);
         DebugDisplay::ShowProjection(window);
         DebugDisplay::ShowFramesPerSecond(window);
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
+    if (renderTarget.framebuffer != 0)
+    {
+        glDeleteFramebuffers(1, &renderTarget.framebuffer);
+        glDeleteTextures(1, &renderTarget.colorTexture);
+        glDeleteRenderbuffers(1, &renderTarget.depthBuffer);
+    }
     glfwTerminate();
     return 0;
 }

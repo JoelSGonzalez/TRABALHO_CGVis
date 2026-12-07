@@ -7,10 +7,19 @@
 
 namespace WindowCallbacks
 {
+    enum class RenderMode
+    {
+        ShadowsFullResolution,
+        NoShadowsFullResolution,
+        NoShadowsReducedResolution,
+        ShadowsReducedResolution
+    };
+
     struct Context
     {
         float screenRatio;
         ShaderProgram::Program* shaderProgram;
+        RenderMode renderMode;
 
         explicit Context(ShaderProgram::Program& program);
     };

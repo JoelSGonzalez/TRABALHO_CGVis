@@ -1,7 +1,6 @@
 #include "window_callbacks.h"
 
 #include "movement.h"
-#include "npc.h"
 
 #include <cstdio>
 
@@ -29,13 +28,51 @@ namespace WindowCallbacks
             int mods)
         {
             Movement::KeyCallback(window, key, scancode, action, mods);
-            if (key == GLFW_KEY_B && action == GLFW_PRESS)
-                NPC::TogglePathVisibility();
+            Context* context = static_cast<Context*>(
+                glfwGetWindowUserPointer(window));
+            if (key == GLFW_KEY_B && action == GLFW_PRESS &&
+                context != nullptr)
+            {
+                switch (context->renderMode)
+                {
+                case RenderMode::ShadowsFullResolution:
+                    context->renderMode =
+                        RenderMode::NoShadowsFullResolution;
+                    break;
+                case RenderMode::NoShadowsFullResolution:
+                    context->renderMode =
+                        RenderMode::NoShadowsReducedResolution;
+                    break;
+                case RenderMode::NoShadowsReducedResolution:
+                    context->renderMode = RenderMode::ShadowsReducedResolution;
+                    break;
+                case RenderMode::ShadowsReducedResolution:
+                    context->renderMode = RenderMode::ShadowsFullResolution;
+                    break;
+                }
+
+                const char* modeName = "shadows, full resolution";
+                switch (context->renderMode)
+                {
+                case RenderMode::ShadowsFullResolution:
+                    modeName = "shadows, full resolution";
+                    break;
+                case RenderMode::NoShadowsFullResolution:
+                    modeName = "no shadows, full resolution";
+                    break;
+                case RenderMode::NoShadowsReducedResolution:
+                    modeName = "no shadows, half resolution";
+                    break;
+                case RenderMode::ShadowsReducedResolution:
+                    modeName = "shadows, half resolution";
+                    break;
+                }
+                std::fprintf(stdout, "Rendering mode: %s\n", modeName);
+                std::fflush(stdout);
+            }
 
             if (key == GLFW_KEY_R && action == GLFW_PRESS)
             {
-                Context* context = static_cast<Context*>(
-                    glfwGetWindowUserPointer(window));
                 if (context == nullptr || context->shaderProgram == nullptr)
                     return;
 
@@ -53,7 +90,8 @@ namespace WindowCallbacks
 
     Context::Context(ShaderProgram::Program& program)
         : screenRatio(1.0f),
-          shaderProgram(&program)
+          shaderProgram(&program),
+          renderMode(RenderMode::ShadowsReducedResolution)
     {
     }
 

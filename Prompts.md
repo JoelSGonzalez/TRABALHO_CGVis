@@ -31,6 +31,7 @@
 
 - now in the movement make it so it checks colision before moving and if detected puts the player at the limit of movement instead
 - the walls arent coliding. also instead of not moving at all, adjust movement to valid spot
+- expand the npc sphere into the same elipsoid as the players hitbox, and use it as another hitbox the player colides with
 
 ## NPC paths and sphere
 

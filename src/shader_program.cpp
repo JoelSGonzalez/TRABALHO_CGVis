@@ -68,6 +68,8 @@ namespace ShaderProgram
             glGetUniformLocation(program.id, "point_shadow_far_plane");
         uniforms.shadowReceiver =
             glGetUniformLocation(program.id, "shadow_receiver");
+        uniforms.shadowsEnabled =
+            glGetUniformLocation(program.id, "shadows_enabled");
         uniforms.fogCementStartZ =
             glGetUniformLocation(program.id, "fog_cement_start_z");
         uniforms.fogYardBoundaryX =
