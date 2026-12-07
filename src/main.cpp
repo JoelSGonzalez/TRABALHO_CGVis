@@ -606,7 +606,8 @@ int main(int argc, char* argv[])
     BuildTrianglesAndAddToVirtualScene(&architecturemodel, architectureMaterialTextures);
     const SceneObject& yardGrass = g_VirtualScene.at("Grass");
     const float cementStartZ =
-        FindNearFloorEdgeZ(architecturemodel, "Cement", g_CameraPosition.z);
+        FindNearFloorEdgeZ(
+            architecturemodel, "Cement", Movement::GetCameraPosition().z);
     const float yardGrassBoundaryX = yardGrass.bbox_min.x;
     PrintVirtualObjectPosition("NPC_starting_point_corridor");
     PrintVirtualObjectPosition("NPC_endpoint");
