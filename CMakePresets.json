@@ -4,6 +4,19 @@
     {
       "name": "default-config",
       "binaryDir": "${sourceDir}/build"
+    },
+    {
+      "name": "windows-mingw",
+      "displayName": "Windows - MinGW",
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/build-mingw"
+    },
+    {
+      "name": "windows-vs2022",
+      "displayName": "Windows - Visual Studio 2022",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build-vs2022"
     }
   ],
   "buildPresets": [
@@ -15,6 +28,14 @@
       "name": "build-run",
       "configurePreset": "default-config",
       "targets": ["run"]
+    },
+    {
+      "name": "windows-mingw-build",
+      "configurePreset": "windows-mingw"
+    },
+    {
+      "name": "windows-vs2022-build",
+      "configurePreset": "windows-vs2022"
     }
   ],
   "workflowPresets": [
