@@ -235,9 +235,14 @@ void main()
         max(dot(n, defaultHalf), 0.0),
         max(material_shininess, 1.0));
 
-    vec3 ambient = Kd0 * 0.025;
+    const float reflectanceScale = 0.25;
+    vec3 diffuseReflectance = Kd0 * reflectanceScale;
+    vec3 specularReflectance = material_specular * reflectanceScale;
+
+    vec3 ambient = diffuseReflectance * 0.025;
     vec3 defaultLighting = default_light_color *
-        (Kd0 * defaultDiffuse + material_specular * defaultSpecular);
+        (diffuseReflectance * defaultDiffuse +
+         specularReflectance * defaultSpecular);
     vec3 pointLighting = vec3(0.0);
     for (int lightIndex = 0; lightIndex < POINT_LIGHT_COUNT; ++lightIndex)
     {
@@ -253,7 +258,8 @@ void main()
             1.0 + 0.09 * lightDistance +
             0.032 * lightDistance * lightDistance);
         vec3 thisPointLighting = point_light_color * point_light_intensity *
-            attenuation * (Kd0 * pointDiffuse + material_specular * pointSpecular);
+            attenuation * (diffuseReflectance * pointDiffuse +
+                           specularReflectance * pointSpecular);
         if (shadow_receiver != 0)
         {
             thisPointLighting *= PointShadowVisibility(

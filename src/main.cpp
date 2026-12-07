@@ -423,7 +423,7 @@ void DrawObjectsFromTheScene(
         sceneObject.emissive_texture_id != 0 ? 1 : 0);
     glActiveTexture(GL_TEXTURE5);
     glBindTexture(GL_TEXTURE_2D, sceneObject.emissive_texture_id);
-    glUniform1i(g_shadow_receiver_uniform, sceneObject.name == "Cement" ? 1 : 0);
+    glUniform1i(g_shadow_receiver_uniform, sceneObject.opacity >= 1.0f ? 1 : 0);
     DrawVirtualObject(objectName.c_str());
 }
 
@@ -813,7 +813,7 @@ int main(int argc, char* argv[])
 
         g_PointLightPositions[light] = glm::vec3(
             (boundsMin.x + boundsMax.x) * 0.5f,
-            boundsMin.y - 0.04f,
+            boundsMin.y - 1.0f,
             (boundsMin.z + boundsMax.z) * 0.5f);
     }
     CreateDirectLightShadowMaps();
