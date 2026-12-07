@@ -13,6 +13,7 @@ project(LAB_FCG VERSION 1.0.0)
 set(SOURCES
   src/main.cpp
   src/correcao.cpp
+  src/movement.cpp
   src/textrendering.cpp
   src/tiny_obj_loader.cpp
   src/stb_image.cpp
