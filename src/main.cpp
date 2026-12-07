@@ -181,6 +181,12 @@ int main(int argc, char* argv[])
         ProjectPaths::Resolve("data/architecture.obj");
     const Scene::ObjModel architectureModel =
         Scene::LoadModel(architecturePath.c_str(), "data");
+    const std::string entryDoorBarrierPath =
+        ProjectPaths::Resolve("data/entry_door_barrier.obj");
+    Scene::LoadModel(entryDoorBarrierPath.c_str(), "data");
+    const std::string windowGlassPath =
+        ProjectPaths::Resolve("data/window_glass.obj");
+    Scene::LoadModel(windowGlassPath.c_str(), "data");
     const ShaderProgram::Uniforms& uniforms = shaderProgram.uniforms;
     const NPC::RenderContext npcRenderContext = {
         uniforms.model,

@@ -4,6 +4,7 @@
 #include "project_paths.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +48,74 @@ namespace Scene
         };
 
         std::map<std::string, SceneObject> g_VirtualScene;
+
+        struct SceneObjectInstance
+        {
+            glm::vec3 position;
+            glm::vec3 scale;
+        };
+
+        const std::array<SceneObjectInstance, 4>& WindowGlassInstances()
+        {
+            static const std::array<SceneObjectInstance, 4> instances = {{
+                {
+                    glm::vec3(2.095286f, 1.890032f, -5.301137f),
+                    glm::vec3(1.545896f, 0.849712f, 1.0f)
+                },
+                {
+                    glm::vec3(3.819048f, 1.890032f, -5.301137f),
+                    glm::vec3(1.700028f, 0.849712f, 1.0f)
+                },
+                {
+                    glm::vec3(-1.408072f, 2.100980f, -5.301137f),
+                    glm::vec3(1.401845f, 0.749443f, 1.0f)
+                },
+                {
+                    glm::vec3(-1.659092f, 1.856476f, 0.290001f),
+                    glm::vec3(1.604484f, 0.920039f, 1.0f)
+                }
+            }};
+            return instances;
+        }
+
+        glm::mat4 GetInstanceModel(const SceneObjectInstance& instance)
+        {
+            glm::mat4 model(1.0f);
+            model[0][0] = instance.scale.x;
+            model[1][1] = instance.scale.y;
+            model[2][2] = instance.scale.z;
+            model[3] = glm::vec4(instance.position, 1.0f);
+            return model;
+        }
+
+        glm::vec3 TransformInstancePoint(
+            const SceneObjectInstance& instance,
+            const glm::vec3& point)
+        {
+            return instance.position + instance.scale * point;
+        }
+
+        void RegisterSceneObjectCollisionBounds(const SceneObject& object)
+        {
+            if (object.name != "window_glass")
+            {
+                Movement::RegisterCollisionBounds(
+                    object.name, object.bboxMin, object.bboxMax);
+                return;
+            }
+
+            for (const SceneObjectInstance& instance : WindowGlassInstances())
+            {
+                const glm::vec3 minimum =
+                    TransformInstancePoint(instance, object.bboxMin);
+                const glm::vec3 maximum =
+                    TransformInstancePoint(instance, object.bboxMax);
+                Movement::RegisterCollisionBounds(
+                    object.name,
+                    glm::min(minimum, maximum),
+                    glm::max(minimum, maximum));
+            }
+        }
 
         bool IsPathDefinitionObject(const SceneObject& object)
         {
@@ -193,9 +262,9 @@ namespace Scene
             const SceneObject& object,
             int objectId,
             GLuint sphereTexture,
-            const ShaderProgram::Uniforms& uniforms)
+            const ShaderProgram::Uniforms& uniforms,
+            const glm::mat4& model)
         {
-            const glm::mat4 model(1.0f);
             glUniformMatrix4fv(
                 uniforms.model, 1, GL_FALSE, glm::value_ptr(model));
             if (object.textureId != 0)
@@ -204,7 +273,10 @@ namespace Scene
                 glBindTexture(GL_TEXTURE_2D, object.textureId);
                 objectId = TEXTURED;
             }
-            else if (object.opacity < 1.0f || object.name == "Arcade")
+            else if (
+                object.opacity < 1.0f ||
+                object.name == "Arcade" ||
+                object.name == "main_entry_door_barrier")
             {
                 objectId = MATERIAL_COLOR;
             }
@@ -351,8 +423,6 @@ namespace Scene
                     object.vertexArrayObjectId = vertexArrayObjectId;
                     object.bboxMin = bboxMin;
                     object.bboxMax = bboxMax;
-                    Movement::RegisterCollisionBounds(
-                        object.name, bboxMin, bboxMax);
                     object.textureId = materialId >= 0 &&
                         static_cast<size_t>(materialId) < materialTextures.size()
                         ? materialTextures[materialId].diffuse
@@ -389,6 +459,7 @@ namespace Scene
                                 512.0f,
                                 static_cast<float>(material.shininess)));
                     }
+                    RegisterSceneObjectCollisionBounds(object);
 
                     std::string sceneObjectKey = object.name;
                     if (trianglesByMaterial.size() > 1)
@@ -634,7 +705,28 @@ namespace Scene
         const ShaderProgram::Uniforms& uniforms,
         GLuint sphereTexture)
     {
-        std::vector<std::string> transparentObjects;
+        struct TransparentDraw
+        {
+            const SceneObject* object;
+            glm::mat4 model;
+            float viewDepth;
+        };
+
+        std::vector<TransparentDraw> transparentObjects;
+        const glm::mat4 identity(1.0f);
+        const auto addTransparentDraw =
+            [&transparentObjects, &view](
+                const SceneObject& object,
+                const glm::mat4& model,
+                const glm::vec3& center)
+            {
+                TransparentDraw draw;
+                draw.object = &object;
+                draw.model = model;
+                draw.viewDepth = (view * glm::vec4(center, 1.0f)).z;
+                transparentObjects.push_back(draw);
+            };
+
         for (const auto& entry : g_VirtualScene)
         {
             const SceneObject& object = entry.second;
@@ -642,28 +734,35 @@ namespace Scene
                 continue;
             if (object.opacity < 1.0f)
             {
-                transparentObjects.push_back(entry.first);
+                const glm::vec3 localCenter =
+                    (object.bboxMin + object.bboxMax) * 0.5f;
+                if (object.name == "window_glass")
+                {
+                    for (const SceneObjectInstance& instance :
+                        WindowGlassInstances())
+                    {
+                        addTransparentDraw(
+                            object,
+                            GetInstanceModel(instance),
+                            TransformInstancePoint(instance, localCenter));
+                    }
+                }
+                else
+                {
+                    addTransparentDraw(object, identity, localCenter);
+                }
                 continue;
             }
-            DrawSceneObject(object, SPHERE, sphereTexture, uniforms);
+            DrawSceneObject(
+                object, SPHERE, sphereTexture, uniforms, identity);
         }
 
         std::sort(
             transparentObjects.begin(),
             transparentObjects.end(),
-            [&view](const std::string& left, const std::string& right)
+            [](const TransparentDraw& left, const TransparentDraw& right)
             {
-                const SceneObject& leftObject = g_VirtualScene.at(left);
-                const SceneObject& rightObject = g_VirtualScene.at(right);
-                const glm::vec3 leftCenter =
-                    (leftObject.bboxMin + leftObject.bboxMax) * 0.5f;
-                const glm::vec3 rightCenter =
-                    (rightObject.bboxMin + rightObject.bboxMax) * 0.5f;
-                const float leftDepth =
-                    (view * glm::vec4(leftCenter, 1.0f)).z;
-                const float rightDepth =
-                    (view * glm::vec4(rightCenter, 1.0f)).z;
-                return leftDepth < rightDepth;
+                return left.viewDepth < right.viewDepth;
             });
 
         if (transparentObjects.empty())
@@ -672,13 +771,14 @@ namespace Scene
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
-        for (const std::string& objectName : transparentObjects)
+        for (const TransparentDraw& draw : transparentObjects)
         {
             DrawSceneObject(
-                g_VirtualScene.at(objectName),
+                *draw.object,
                 SPHERE,
                 sphereTexture,
-                uniforms);
+                uniforms,
+                draw.model);
         }
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
