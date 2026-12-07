@@ -27,11 +27,12 @@ set(CMAKE_CXX_EXTENSIONS        OFF)
 if(WIN32)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG   "${PROJECT_SOURCE_DIR}/bin/Debug")
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PROJECT_SOURCE_DIR}/bin/Release")
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_SOURCE_DIR}/bin/RelWithDebInfo")
 elseif(UNIX)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/Linux")
 endif()
 
-if(NOT CMAKE_BUILD_TYPE)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug)
 endif()
 message(STATUS
@@ -60,6 +61,13 @@ endforeach()
 add_executable(${EXECUTABLE_NAME} ${SOURCES})
 
 target_include_directories(${EXECUTABLE_NAME} BEFORE PRIVATE ${PROJECT_SOURCE_DIR}/include)
+
+add_custom_target(run
+  COMMAND $<TARGET_FILE:${EXECUTABLE_NAME}>
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:${EXECUTABLE_NAME}>
+  DEPENDS ${EXECUTABLE_NAME}
+  USES_TERMINAL
+)
 
 if(WIN32)
 
@@ -103,16 +111,29 @@ if(WIN32)
 
   target_link_libraries(${EXECUTABLE_NAME} ${LIBGLFW} gdi32 opengl32)
 
+elseif(APPLE)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/macOS")
+
+  find_package(OpenGL REQUIRED)
+  execute_process(
+    COMMAND brew --prefix
+    RESULT_VARIABLE BREW_PREFIX_RESULT
+    OUTPUT_VARIABLE BREW_PREFIX
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+  if(BREW_PREFIX_RESULT EQUAL 0)
+    list(PREPEND CMAKE_PREFIX_PATH "${BREW_PREFIX}")
+  endif()
+  find_package(glfw3 REQUIRED)
+  target_compile_options(${EXECUTABLE_NAME} PRIVATE -Wall -Wno-unused-function)
+  target_link_libraries(${EXECUTABLE_NAME}
+    OpenGL::GL
+    glfw
+  )
+
 elseif(UNIX)
 
   target_compile_options(${EXECUTABLE_NAME} PRIVATE -Wall -Wno-unused-function)
-
-  # Add custom target for 'run'
-  add_custom_target(run
-      COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ./main
-      DEPENDS main
-      USES_TERMINAL
-  )
 
   find_package(OpenGL REQUIRED)
   find_package(X11 REQUIRED)
