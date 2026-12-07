@@ -1,0 +1,56 @@
+#ifndef SCENE_H
+#define SCENE_H
+
+#include "shader_program.h"
+
+#include <glad/glad.h>
+#include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
+#include <tiny_obj_loader.h>
+
+#include <string>
+#include <vector>
+
+namespace Scene
+{
+    struct ObjModel
+    {
+        tinyobj::attrib_t attrib;
+        std::vector<tinyobj::shape_t> shapes;
+        std::vector<tinyobj::material_t> materials;
+
+        ObjModel(
+            const char* filename,
+            const char* basepath = nullptr,
+            bool triangulate = true);
+    };
+
+    struct Bounds
+    {
+        glm::vec3 min;
+        glm::vec3 max;
+    };
+
+    ObjModel LoadModel(
+        const char* filename,
+        const std::string& materialTextureDirectory = std::string());
+    GLuint LoadTextureImage(
+        const char* filename,
+        GLenum wrapMode = GL_CLAMP_TO_EDGE,
+        GLuint textureUnit = 0);
+    void Render(
+        const glm::mat4& view,
+        const ShaderProgram::Uniforms& uniforms,
+        GLuint sphereTexture);
+    void RenderShadowCasters(GLint modelUniform);
+    Bounds GetSceneBounds();
+    Bounds GetObjectBounds(const std::string& objectName);
+    glm::vec3 GetSceneObjectCenter(const std::string& objectName);
+    float FindNearFloorEdgeZ(
+        const ObjModel& model,
+        const char* shapeName,
+        float cameraZ);
+    void PrintVirtualObjectPosition(const char* objectName);
+}
+
+#endif

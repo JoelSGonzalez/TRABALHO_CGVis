@@ -13,13 +13,19 @@ project(LAB_FCG VERSION 1.0.0)
 set(SOURCES
   src/main.cpp
   src/correcao.cpp
+  src/debug_display.cpp
   src/movement.cpp
   src/npc.cpp
   src/npc_path.cpp
   src/player_hitbox.cpp
+  src/project_paths.cpp
+  src/scene.cpp
+  src/shader_program.cpp
+  src/shadow_mapping.cpp
   src/textrendering.cpp
   src/tiny_obj_loader.cpp
   src/stb_image.cpp
+  src/window_callbacks.cpp
   src/glad.c
 
 )

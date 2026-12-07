@@ -1,0 +1,53 @@
+#ifndef TEXT_RENDERING_H
+#define TEXT_RENDERING_H
+
+#include <string>
+
+#include <GLFW/glfw3.h>
+#include <glm/mat4x4.hpp>
+#include <glm/vec4.hpp>
+
+void TextRendering_Init();
+float TextRendering_LineHeight(GLFWwindow* window);
+float TextRendering_CharWidth(GLFWwindow* window);
+void TextRendering_PrintString(
+    GLFWwindow* window,
+    const std::string& str,
+    float x,
+    float y,
+    float scale);
+void TextRendering_PrintMatrix(
+    GLFWwindow* window,
+    glm::mat4 matrix,
+    float x,
+    float y,
+    float scale);
+void TextRendering_PrintVector(
+    GLFWwindow* window,
+    glm::vec4 vector,
+    float x,
+    float y,
+    float scale);
+void TextRendering_PrintMatrixVectorProduct(
+    GLFWwindow* window,
+    glm::mat4 matrix,
+    glm::vec4 vector,
+    float x,
+    float y,
+    float scale);
+void TextRendering_PrintMatrixVectorProductMoreDigits(
+    GLFWwindow* window,
+    glm::mat4 matrix,
+    glm::vec4 vector,
+    float x,
+    float y,
+    float scale);
+void TextRendering_PrintMatrixVectorProductDivW(
+    GLFWwindow* window,
+    glm::mat4 matrix,
+    glm::vec4 vector,
+    float x,
+    float y,
+    float scale);
+
+#endif

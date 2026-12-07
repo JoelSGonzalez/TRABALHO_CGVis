@@ -1,0 +1,820 @@
+#include "scene.h"
+
+#include "movement.h"
+#include "project_paths.h"
+
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <map>
+#include <set>
+#include <stdexcept>
+
+#include <glm/gtc/type_ptr.hpp>
+#include <stb_image.h>
+
+namespace Scene
+{
+    namespace
+    {
+        constexpr int SPHERE = 0;
+        constexpr int TEXTURED = 5;
+        constexpr int MATERIAL_COLOR = 6;
+
+        struct MaterialTextures
+        {
+            GLuint diffuse;
+            GLuint emissive;
+        };
+
+        struct SceneObject
+        {
+            std::string name;
+            size_t firstIndex;
+            size_t numIndices;
+            GLenum renderingMode;
+            GLuint vertexArrayObjectId;
+            glm::vec3 bboxMin;
+            glm::vec3 bboxMax;
+            GLuint textureId;
+            GLuint emissiveTextureId;
+            glm::vec3 materialColor;
+            glm::vec3 materialSpecular;
+            float shininess;
+            float opacity;
+        };
+
+        std::map<std::string, SceneObject> g_VirtualScene;
+
+        void ComputeNormals(ObjModel& model)
+        {
+            if (!model.attrib.normals.empty())
+                return;
+
+            std::set<unsigned int> smoothingGroupIds;
+            for (const tinyobj::shape_t& shape : model.shapes)
+            {
+                const size_t triangleCount =
+                    shape.mesh.num_face_vertices.size();
+                assert(shape.mesh.smoothing_group_ids.size() == triangleCount);
+                for (size_t triangle = 0; triangle < triangleCount; ++triangle)
+                {
+                    assert(shape.mesh.num_face_vertices[triangle] == 3);
+                    smoothingGroupIds.insert(
+                        shape.mesh.smoothing_group_ids[triangle]);
+                }
+            }
+
+            const size_t vertexCount = model.attrib.vertices.size() / 3;
+            model.attrib.normals.reserve(3 * vertexCount);
+            for (const unsigned int smoothingGroup : smoothingGroupIds)
+            {
+                std::vector<int> triangleCounts(vertexCount, 0);
+                std::vector<glm::vec4> vertexNormals(
+                    vertexCount,
+                    glm::vec4(0.0f));
+
+                for (const tinyobj::shape_t& shape : model.shapes)
+                {
+                    const size_t triangleCount =
+                        shape.mesh.num_face_vertices.size();
+                    for (size_t triangle = 0; triangle < triangleCount; ++triangle)
+                    {
+                        if (shape.mesh.smoothing_group_ids[triangle] !=
+                            smoothingGroup)
+                        {
+                            continue;
+                        }
+
+                        glm::vec4 vertices[3];
+                        for (size_t vertex = 0; vertex < 3; ++vertex)
+                        {
+                            const tinyobj::index_t index =
+                                shape.mesh.indices[3 * triangle + vertex];
+                            vertices[vertex] = glm::vec4(
+                                model.attrib.vertices[3 * index.vertex_index],
+                                model.attrib.vertices[3 * index.vertex_index + 1],
+                                model.attrib.vertices[3 * index.vertex_index + 2],
+                                1.0f);
+                        }
+
+                        const glm::vec3 normal3 = glm::cross(
+                            glm::vec3(vertices[1] - vertices[0]),
+                            glm::vec3(vertices[2] - vertices[0]));
+                        const glm::vec4 normal(normal3, 0.0f);
+                        for (size_t vertex = 0; vertex < 3; ++vertex)
+                        {
+                            const int vertexIndex =
+                                shape.mesh.indices[3 * triangle + vertex]
+                                    .vertex_index;
+                            ++triangleCounts[vertexIndex];
+                            vertexNormals[vertexIndex] += normal;
+                        }
+                    }
+                }
+
+                std::vector<size_t> normalIndices(vertexCount, 0);
+                for (size_t vertex = 0; vertex < vertexCount; ++vertex)
+                {
+                    if (triangleCounts[vertex] == 0)
+                        continue;
+
+                    glm::vec4 normal =
+                        vertexNormals[vertex] /
+                        static_cast<float>(triangleCounts[vertex]);
+                    normal /= glm::length(glm::vec3(normal));
+                    model.attrib.normals.push_back(normal.x);
+                    model.attrib.normals.push_back(normal.y);
+                    model.attrib.normals.push_back(normal.z);
+                    normalIndices[vertex] =
+                        model.attrib.normals.size() / 3 - 1;
+                }
+
+                for (tinyobj::shape_t& shape : model.shapes)
+                {
+                    const size_t triangleCount =
+                        shape.mesh.num_face_vertices.size();
+                    for (size_t triangle = 0; triangle < triangleCount; ++triangle)
+                    {
+                        if (shape.mesh.smoothing_group_ids[triangle] !=
+                            smoothingGroup)
+                        {
+                            continue;
+                        }
+
+                        for (size_t vertex = 0; vertex < 3; ++vertex)
+                        {
+                            tinyobj::index_t& index =
+                                shape.mesh.indices[3 * triangle + vertex];
+                            index.normal_index = static_cast<int>(
+                                normalIndices[index.vertex_index]);
+                        }
+                    }
+                }
+            }
+        }
+
+        void DrawVirtualObject(
+            const SceneObject& object,
+            const ShaderProgram::Uniforms& uniforms)
+        {
+            glBindVertexArray(object.vertexArrayObjectId);
+            glUniform4f(
+                uniforms.bboxMin,
+                object.bboxMin.x,
+                object.bboxMin.y,
+                object.bboxMin.z,
+                1.0f);
+            glUniform4f(
+                uniforms.bboxMax,
+                object.bboxMax.x,
+                object.bboxMax.y,
+                object.bboxMax.z,
+                1.0f);
+            glDrawElements(
+                object.renderingMode,
+                static_cast<GLsizei>(object.numIndices),
+                GL_UNSIGNED_INT,
+                reinterpret_cast<void*>(
+                    object.firstIndex * sizeof(GLuint)));
+            glBindVertexArray(0);
+        }
+
+        void DrawSceneObject(
+            const SceneObject& object,
+            int objectId,
+            GLuint sphereTexture,
+            const ShaderProgram::Uniforms& uniforms)
+        {
+            const glm::mat4 model(1.0f);
+            glUniformMatrix4fv(
+                uniforms.model, 1, GL_FALSE, glm::value_ptr(model));
+            if (object.textureId != 0)
+            {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, object.textureId);
+                objectId = TEXTURED;
+            }
+            else if (object.opacity < 1.0f || object.name == "Arcade")
+            {
+                objectId = MATERIAL_COLOR;
+            }
+            else if (objectId == SPHERE)
+            {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, sphereTexture);
+            }
+
+            glUniform1i(uniforms.objectId, objectId);
+            glUniform3f(
+                uniforms.materialColor,
+                object.materialColor.r,
+                object.materialColor.g,
+                object.materialColor.b);
+            glUniform3f(
+                uniforms.materialSpecular,
+                object.materialSpecular.r,
+                object.materialSpecular.g,
+                object.materialSpecular.b);
+            glUniform1f(uniforms.shininess, object.shininess);
+            glUniform1f(uniforms.opacity, object.opacity);
+            glUniform1i(
+                uniforms.hasEmissiveTexture,
+                object.emissiveTextureId != 0 ? 1 : 0);
+            glActiveTexture(GL_TEXTURE5);
+            glBindTexture(GL_TEXTURE_2D, object.emissiveTextureId);
+            glUniform1i(
+                uniforms.shadowReceiver,
+                object.opacity >= 1.0f ? 1 : 0);
+            DrawVirtualObject(object, uniforms);
+        }
+
+        void BuildTrianglesAndAddToVirtualScene(
+            ObjModel& model,
+            const std::vector<MaterialTextures>& materialTextures)
+        {
+            GLuint vertexArrayObjectId = 0;
+            glGenVertexArrays(1, &vertexArrayObjectId);
+            glBindVertexArray(vertexArrayObjectId);
+
+            std::vector<GLuint> indices;
+            std::vector<float> modelCoefficients;
+            std::vector<float> normalCoefficients;
+            std::vector<float> textureCoefficients;
+
+            for (size_t shapeIndex = 0;
+                 shapeIndex < model.shapes.size();
+                 ++shapeIndex)
+            {
+                const tinyobj::shape_t& shape = model.shapes[shapeIndex];
+                const size_t triangleCount =
+                    shape.mesh.num_face_vertices.size();
+                std::map<int, std::vector<size_t>> trianglesByMaterial;
+                if (materialTextures.empty())
+                {
+                    for (size_t triangle = 0; triangle < triangleCount; ++triangle)
+                        trianglesByMaterial[-1].push_back(triangle);
+                }
+                else
+                {
+                    for (size_t triangle = 0; triangle < triangleCount; ++triangle)
+                    {
+                        const int materialId =
+                            triangle < shape.mesh.material_ids.size()
+                            ? shape.mesh.material_ids[triangle]
+                            : -1;
+                        trianglesByMaterial[materialId].push_back(triangle);
+                    }
+                }
+
+                for (const auto& materialGroup : trianglesByMaterial)
+                {
+                    const int materialId = materialGroup.first;
+                    const size_t firstIndex = indices.size();
+                    const float maxValue =
+                        std::numeric_limits<float>::max();
+                    const float minValue =
+                        std::numeric_limits<float>::lowest();
+                    glm::vec3 bboxMin(maxValue);
+                    glm::vec3 bboxMax(minValue);
+
+                    for (const size_t triangle : materialGroup.second)
+                    {
+                        assert(shape.mesh.num_face_vertices[triangle] == 3);
+                        glm::vec3 triangleVertices[3];
+                        for (size_t vertex = 0; vertex < 3; ++vertex)
+                        {
+                            const tinyobj::index_t index =
+                                shape.mesh.indices[3 * triangle + vertex];
+                            indices.push_back(
+                                static_cast<GLuint>(indices.size()));
+
+                            const float x =
+                                model.attrib.vertices[3 * index.vertex_index];
+                            const float y =
+                                model.attrib.vertices[3 * index.vertex_index + 1];
+                            const float z =
+                                model.attrib.vertices[3 * index.vertex_index + 2];
+                            triangleVertices[vertex] = glm::vec3(x, y, z);
+                            modelCoefficients.insert(
+                                modelCoefficients.end(), {x, y, z, 1.0f});
+                            bboxMin = glm::min(bboxMin, triangleVertices[vertex]);
+                            bboxMax = glm::max(bboxMax, triangleVertices[vertex]);
+
+                            if (index.normal_index != -1)
+                            {
+                                const float nx =
+                                    model.attrib.normals[3 * index.normal_index];
+                                const float ny =
+                                    model.attrib.normals[3 * index.normal_index + 1];
+                                const float nz =
+                                    model.attrib.normals[3 * index.normal_index + 2];
+                                normalCoefficients.insert(
+                                    normalCoefficients.end(),
+                                    {nx, ny, nz, 0.0f});
+                            }
+                            if (index.texcoord_index != -1)
+                            {
+                                textureCoefficients.push_back(
+                                    model.attrib.texcoords[
+                                        2 * index.texcoord_index]);
+                                textureCoefficients.push_back(
+                                    model.attrib.texcoords[
+                                        2 * index.texcoord_index + 1]);
+                            }
+                        }
+
+                        Movement::RegisterCollisionTriangle(
+                            shape.name,
+                            triangleVertices[0],
+                            triangleVertices[1],
+                            triangleVertices[2]);
+                    }
+
+                    if (indices.size() == firstIndex)
+                        continue;
+
+                    SceneObject object = {};
+                    object.name = shape.name;
+                    object.firstIndex = firstIndex;
+                    object.numIndices = indices.size() - firstIndex;
+                    object.renderingMode = GL_TRIANGLES;
+                    object.vertexArrayObjectId = vertexArrayObjectId;
+                    object.bboxMin = bboxMin;
+                    object.bboxMax = bboxMax;
+                    Movement::RegisterCollisionBounds(
+                        object.name, bboxMin, bboxMax);
+                    object.textureId = materialId >= 0 &&
+                        static_cast<size_t>(materialId) < materialTextures.size()
+                        ? materialTextures[materialId].diffuse
+                        : 0;
+                    object.emissiveTextureId = materialId >= 0 &&
+                        static_cast<size_t>(materialId) < materialTextures.size()
+                        ? materialTextures[materialId].emissive
+                        : 0;
+                    object.opacity = 1.0f;
+                    object.materialColor = glm::vec3(1.0f);
+                    object.materialSpecular = glm::vec3(0.25f);
+                    object.shininess = 32.0f;
+                    if (materialId >= 0 &&
+                        static_cast<size_t>(materialId) < model.materials.size())
+                    {
+                        const tinyobj::material_t& material =
+                            model.materials[materialId];
+                        object.opacity = std::max(
+                            0.0f,
+                            std::min(
+                                1.0f,
+                                static_cast<float>(material.dissolve)));
+                        object.materialColor = glm::vec3(
+                            static_cast<float>(material.diffuse[0]),
+                            static_cast<float>(material.diffuse[1]),
+                            static_cast<float>(material.diffuse[2]));
+                        object.materialSpecular = glm::vec3(
+                            static_cast<float>(material.specular[0]),
+                            static_cast<float>(material.specular[1]),
+                            static_cast<float>(material.specular[2]));
+                        object.shininess = std::max(
+                            1.0f,
+                            std::min(
+                                512.0f,
+                                static_cast<float>(material.shininess)));
+                    }
+
+                    std::string sceneObjectKey = object.name;
+                    if (trianglesByMaterial.size() > 1)
+                    {
+                        sceneObjectKey +=
+                            "#material_" + std::to_string(materialId);
+                    }
+                    g_VirtualScene[sceneObjectKey] = object;
+                }
+            }
+
+            GLuint modelBuffer = 0;
+            glGenBuffers(1, &modelBuffer);
+            glBindBuffer(GL_ARRAY_BUFFER, modelBuffer);
+            glBufferData(
+                GL_ARRAY_BUFFER,
+                static_cast<GLsizeiptr>(
+                    modelCoefficients.size() * sizeof(float)),
+                nullptr,
+                GL_STATIC_DRAW);
+            glBufferSubData(
+                GL_ARRAY_BUFFER,
+                0,
+                static_cast<GLsizeiptr>(
+                    modelCoefficients.size() * sizeof(float)),
+                modelCoefficients.data());
+            glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+            glEnableVertexAttribArray(0);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+            if (!normalCoefficients.empty())
+            {
+                GLuint normalBuffer = 0;
+                glGenBuffers(1, &normalBuffer);
+                glBindBuffer(GL_ARRAY_BUFFER, normalBuffer);
+                glBufferData(
+                    GL_ARRAY_BUFFER,
+                    static_cast<GLsizeiptr>(
+                        normalCoefficients.size() * sizeof(float)),
+                    nullptr,
+                    GL_STATIC_DRAW);
+                glBufferSubData(
+                    GL_ARRAY_BUFFER,
+                    0,
+                    static_cast<GLsizeiptr>(
+                        normalCoefficients.size() * sizeof(float)),
+                    normalCoefficients.data());
+                glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 0, nullptr);
+                glEnableVertexAttribArray(1);
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+            }
+
+            if (!textureCoefficients.empty())
+            {
+                GLuint textureBuffer = 0;
+                glGenBuffers(1, &textureBuffer);
+                glBindBuffer(GL_ARRAY_BUFFER, textureBuffer);
+                glBufferData(
+                    GL_ARRAY_BUFFER,
+                    static_cast<GLsizeiptr>(
+                        textureCoefficients.size() * sizeof(float)),
+                    nullptr,
+                    GL_STATIC_DRAW);
+                glBufferSubData(
+                    GL_ARRAY_BUFFER,
+                    0,
+                    static_cast<GLsizeiptr>(
+                        textureCoefficients.size() * sizeof(float)),
+                    textureCoefficients.data());
+                glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+                glEnableVertexAttribArray(2);
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+            }
+
+            GLuint indexBuffer = 0;
+            glGenBuffers(1, &indexBuffer);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+            glBufferData(
+                GL_ELEMENT_ARRAY_BUFFER,
+                static_cast<GLsizeiptr>(indices.size() * sizeof(GLuint)),
+                nullptr,
+                GL_STATIC_DRAW);
+            glBufferSubData(
+                GL_ELEMENT_ARRAY_BUFFER,
+                0,
+                static_cast<GLsizeiptr>(indices.size() * sizeof(GLuint)),
+                indices.data());
+            glBindVertexArray(0);
+        }
+    }
+
+    ObjModel::ObjModel(
+        const char* filename,
+        const char* basepath,
+        bool triangulate)
+    {
+        std::printf("Carregando objetos do arquivo \"%s\"...\n", filename);
+
+        std::string derivedBasepath;
+        if (basepath == nullptr)
+        {
+            const std::string fullPath(filename);
+            const size_t lastSlash = fullPath.find_last_of("/\\");
+            if (lastSlash != std::string::npos)
+            {
+                derivedBasepath = fullPath.substr(0, lastSlash + 1);
+                basepath = derivedBasepath.c_str();
+            }
+        }
+
+        std::string warning;
+        std::string error;
+        const bool loaded = tinyobj::LoadObj(
+            &attrib,
+            &shapes,
+            &materials,
+            &warning,
+            &error,
+            filename,
+            basepath,
+            triangulate);
+        if (!error.empty())
+            std::fprintf(stderr, "\n%s\n", error.c_str());
+        if (!loaded)
+            throw std::runtime_error("Erro ao carregar modelo.");
+
+        for (const tinyobj::shape_t& shape : shapes)
+        {
+            if (shape.name.empty())
+            {
+                std::fprintf(
+                    stderr,
+                    "*********************************************\n"
+                    "Erro: Objeto sem nome dentro do arquivo '%s'.\n"
+                    "Veja https://www.inf.ufrgs.br/~eslgastal/fcg-faq-etc.html#Modelos-3D-no-formato-OBJ .\n"
+                    "*********************************************\n",
+                    filename);
+                throw std::runtime_error("Objeto sem nome.");
+            }
+            std::printf("- Objeto '%s'\n", shape.name.c_str());
+        }
+        std::printf("OK.\n");
+    }
+
+    ObjModel LoadModel(
+        const char* filename,
+        const std::string& materialTextureDirectory)
+    {
+        ObjModel model(filename);
+        ComputeNormals(model);
+
+        std::vector<MaterialTextures> materialTextures;
+        if (!materialTextureDirectory.empty())
+        {
+            std::map<std::string, GLuint> loadedTextures;
+            const auto loadMaterialTexture =
+                [&loadedTextures, &materialTextureDirectory](
+                    const std::string& textureName) -> GLuint
+            {
+                    if (textureName.empty())
+                        return 0;
+
+                    auto texture = loadedTextures.find(textureName);
+                    if (texture == loadedTextures.end())
+                    {
+                        const std::string relativePath =
+                            materialTextureDirectory + "/" + textureName;
+                        const std::string filename =
+                            ProjectPaths::Resolve(relativePath);
+                        const GLuint textureId =
+                            LoadTextureImage(filename.c_str(), GL_REPEAT, 0);
+                        texture =
+                            loadedTextures.emplace(textureName, textureId).first;
+                    }
+                    return texture->second;
+                };
+
+            for (const tinyobj::material_t& material : model.materials)
+            {
+                materialTextures.push_back(MaterialTextures{
+                    loadMaterialTexture(material.diffuse_texname),
+                    loadMaterialTexture(material.emissive_texname)
+                });
+            }
+        }
+
+        BuildTrianglesAndAddToVirtualScene(model, materialTextures);
+        return model;
+    }
+
+    GLuint LoadTextureImage(
+        const char* filename,
+        GLenum wrapMode,
+        GLuint textureUnit)
+    {
+        std::printf("Carregando imagem \"%s\"... ", filename);
+        stbi_set_flip_vertically_on_load(true);
+        int width = 0;
+        int height = 0;
+        int channels = 0;
+        unsigned char* data = stbi_load(
+            filename, &width, &height, &channels, 3);
+        if (data == nullptr)
+        {
+            std::fprintf(
+                stderr,
+                "ERROR: Cannot open image file \"%s\".\n",
+                filename);
+            std::exit(EXIT_FAILURE);
+        }
+        std::printf("OK (%dx%d).\n", width, height);
+
+        GLuint textureId = 0;
+        glGenTextures(1, &textureId);
+        glActiveTexture(GL_TEXTURE0 + textureUnit);
+        glBindTexture(GL_TEXTURE_2D, textureId);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapMode);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapMode);
+        glTexParameteri(
+            GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_SRGB8,
+            width,
+            height,
+            0,
+            GL_RGB,
+            GL_UNSIGNED_BYTE,
+            data);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        stbi_image_free(data);
+        return textureId;
+    }
+
+    void Render(
+        const glm::mat4& view,
+        const ShaderProgram::Uniforms& uniforms,
+        GLuint sphereTexture)
+    {
+        std::vector<std::string> transparentObjects;
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (object.opacity < 1.0f)
+            {
+                transparentObjects.push_back(entry.first);
+                continue;
+            }
+            DrawSceneObject(object, SPHERE, sphereTexture, uniforms);
+        }
+
+        std::sort(
+            transparentObjects.begin(),
+            transparentObjects.end(),
+            [&view](const std::string& left, const std::string& right)
+            {
+                const SceneObject& leftObject = g_VirtualScene.at(left);
+                const SceneObject& rightObject = g_VirtualScene.at(right);
+                const glm::vec3 leftCenter =
+                    (leftObject.bboxMin + leftObject.bboxMax) * 0.5f;
+                const glm::vec3 rightCenter =
+                    (rightObject.bboxMin + rightObject.bboxMax) * 0.5f;
+                const float leftDepth =
+                    (view * glm::vec4(leftCenter, 1.0f)).z;
+                const float rightDepth =
+                    (view * glm::vec4(rightCenter, 1.0f)).z;
+                return leftDepth < rightDepth;
+            });
+
+        if (transparentObjects.empty())
+            return;
+
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        for (const std::string& objectName : transparentObjects)
+        {
+            DrawSceneObject(
+                g_VirtualScene.at(objectName),
+                SPHERE,
+                sphereTexture,
+                uniforms);
+        }
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+    }
+
+    void RenderShadowCasters(GLint modelUniform)
+    {
+        const glm::mat4 model(1.0f);
+        glUniformMatrix4fv(
+            modelUniform, 1, GL_FALSE, glm::value_ptr(model));
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (object.opacity < 1.0f)
+                continue;
+
+            glBindVertexArray(object.vertexArrayObjectId);
+            glDrawElements(
+                object.renderingMode,
+                static_cast<GLsizei>(object.numIndices),
+                GL_UNSIGNED_INT,
+                reinterpret_cast<void*>(
+                    object.firstIndex * sizeof(GLuint)));
+        }
+        glBindVertexArray(0);
+    }
+
+    Bounds GetSceneBounds()
+    {
+        Bounds bounds = {
+            glm::vec3(std::numeric_limits<float>::max()),
+            glm::vec3(std::numeric_limits<float>::lowest())
+        };
+        if (g_VirtualScene.empty())
+            throw std::runtime_error("Cannot calculate bounds for an empty scene.");
+
+        for (const auto& entry : g_VirtualScene)
+        {
+            bounds.min = glm::min(bounds.min, entry.second.bboxMin);
+            bounds.max = glm::max(bounds.max, entry.second.bboxMax);
+        }
+        return bounds;
+    }
+
+    Bounds GetObjectBounds(const std::string& objectName)
+    {
+        Bounds bounds = {
+            glm::vec3(std::numeric_limits<float>::max()),
+            glm::vec3(std::numeric_limits<float>::lowest())
+        };
+        bool foundObject = false;
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (object.name != objectName)
+                continue;
+
+            bounds.min = glm::min(bounds.min, object.bboxMin);
+            bounds.max = glm::max(bounds.max, object.bboxMax);
+            foundObject = true;
+        }
+        if (!foundObject)
+            throw std::runtime_error("Cannot find scene object: " + objectName);
+        return bounds;
+    }
+
+    glm::vec3 GetSceneObjectCenter(const std::string& objectName)
+    {
+        const Bounds bounds = GetObjectBounds(objectName);
+        return (bounds.min + bounds.max) * 0.5f;
+    }
+
+    float FindNearFloorEdgeZ(
+        const ObjModel& model,
+        const char* shapeName,
+        float cameraZ)
+    {
+        float edgeZ = std::numeric_limits<float>::lowest();
+        bool foundEdge = false;
+        for (const tinyobj::shape_t& shape : model.shapes)
+        {
+            if (shape.name != shapeName)
+                continue;
+
+            const tinyobj::mesh_t& mesh = shape.mesh;
+            for (size_t triangle = 0;
+                 triangle < mesh.num_face_vertices.size();
+                 ++triangle)
+            {
+                assert(mesh.num_face_vertices[triangle] == 3);
+                float averageNormalY = 0.0f;
+                float vertexZ[3];
+                bool hasNormals = true;
+                for (size_t vertex = 0; vertex < 3; ++vertex)
+                {
+                    const tinyobj::index_t index =
+                        mesh.indices[3 * triangle + vertex];
+                    if (index.normal_index == -1)
+                    {
+                        hasNormals = false;
+                        break;
+                    }
+                    averageNormalY +=
+                        model.attrib.normals[3 * index.normal_index + 1];
+                    vertexZ[vertex] =
+                        model.attrib.vertices[3 * index.vertex_index + 2];
+                }
+                if (!hasNormals || averageNormalY / 3.0f < 0.9f)
+                    continue;
+
+                for (const float z : vertexZ)
+                {
+                    if (z < cameraZ && z > edgeZ)
+                    {
+                        edgeZ = z;
+                        foundEdge = true;
+                    }
+                }
+            }
+        }
+        if (!foundEdge)
+            throw std::runtime_error(
+                "Cannot find the near edge of the Cement floor.");
+        return edgeZ;
+    }
+
+    void PrintVirtualObjectPosition(const char* objectName)
+    {
+        try
+        {
+            const glm::vec3 position = GetSceneObjectCenter(objectName);
+            std::printf(
+                "%s position (bounding-box center): (%.3f, %.3f, %.3f)\n",
+                objectName,
+                position.x,
+                position.y,
+                position.z);
+        }
+        catch (const std::runtime_error& error)
+        {
+            std::fprintf(
+                stderr,
+                "ERROR: Cannot print position for '%s': %s\n",
+                objectName,
+                error.what());
+        }
+    }
+}

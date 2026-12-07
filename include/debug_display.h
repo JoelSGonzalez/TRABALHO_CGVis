@@ -1,0 +1,21 @@
+#ifndef DEBUG_DISPLAY_H
+#define DEBUG_DISPLAY_H
+
+#include <GLFW/glfw3.h>
+#include <glm/mat4x4.hpp>
+#include <glm/vec4.hpp>
+
+namespace DebugDisplay
+{
+    void ShowModelViewProjection(
+        GLFWwindow* window,
+        glm::mat4 projection,
+        glm::mat4 view,
+        glm::mat4 model,
+        glm::vec4 modelPoint);
+    void ShowEulerAngles(GLFWwindow* window);
+    void ShowProjection(GLFWwindow* window);
+    void ShowFramesPerSecond(GLFWwindow* window);
+}
+
+#endif
