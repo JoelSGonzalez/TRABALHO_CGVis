@@ -1,0 +1,31 @@
+# To-Do Checklist
+
+## General
+- [ ] Implement smoother spawns.
+- [ ] Fix ground texture.
+- [ ] Add different NPC variations.
+- [ ] Adjust NPC departure behavior:
+  - [ ] NPCs only leave after interaction or a longer waiting period.
+  - [ ] If the player doesn't interact within a given timeframe, the NPC is rejected and leaves.
+  - [ ] Use this mechanic to help identify doppelgangers.
+- [ ] Add counters for real clients:
+  - [ ] Accepted clients.
+  - [ ] Rejected clients.
+- [ ] Add a counter for doppelgangers accepted.
+- [ ] Implement monster NPC behavior:
+  - [ ] Monster never leaves.
+  - [ ] Monster locks the door.
+  - [ ] Monster hunts the player.
+
+## Monster & Window Fixes
+- [ ] Keep all windows except the front windows permanently closed.
+  - [ ] Exclude permanently closed windows from raycast picking.
+- [ ] Make both front windows open and close simultaneously.
+- [ ] Add a window-closed timer:
+  - [ ] Track how long the windows have remained closed.
+  - [ ] Slowly decrease the timer while the windows are open.
+- [ ] Add a green vignette overlay to communicate the timer/status.
+- [ ] Implement independent window-darkening behavior:
+  - [ ] Occasionally, the window gradually becomes darker.
+  - [ ] The darkening mechanic operates independently of other NPCs.
+  - [ ] The player must close the window to stop the darkening.
