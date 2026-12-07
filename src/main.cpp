@@ -850,7 +850,7 @@ int main(int argc, char* argv[])
                 outputWidth,
                 outputHeight);
         }
-        DebugDisplay::ShowProjection(window);
+        DebugDisplay::ShowKeyPressInfo(window, "Customer wait time: %.0f seconds", callbackContext.customerWaitDuration);
         DebugDisplay::ShowFramesPerSecond(window);
         RenderCrosshairPrompt(
             window,

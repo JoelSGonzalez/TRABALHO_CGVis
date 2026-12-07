@@ -1,3 +1,4 @@
+
 #include "window_callbacks.h"
 
 #include "movement.h"
@@ -11,59 +12,37 @@ namespace WindowCallbacks
 {
     namespace
     {
-        void FramebufferSizeCallback(
-            GLFWwindow* window,
-            int width,
-            int height)
+        void FramebufferSizeCallback(GLFWwindow* window, int width, int height)
         {
             glViewport(0, 0, width, height);
-            Context* context = static_cast<Context*>(
-                glfwGetWindowUserPointer(window));
+            Context* context = static_cast<Context*>(glfwGetWindowUserPointer(window));
             if (context != nullptr && height != 0)
                 context->screenRatio = static_cast<float>(width) / height;
         }
 
-        void KeyCallback(
-            GLFWwindow* window,
-            int key,
-            int scancode,
-            int action,
-            int mods)
+        void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
         {
             Movement::KeyCallback(window, key, scancode, action, mods);
-            Context* context = static_cast<Context*>(
-                glfwGetWindowUserPointer(window));
-            if (key == GLFW_KEY_SPACE && action == GLFW_PRESS)
-                Scene::ToggleFrontWindows();
-            if (key == GLFW_KEY_1 && action == GLFW_PRESS &&
-                context != nullptr)
+            Context* context = static_cast<Context*>(glfwGetWindowUserPointer(window));
+
+            if (key == GLFW_KEY_1 && action == GLFW_PRESS && context != nullptr)
             {
-                context->alternateCustomerTimers =
-                    !context->alternateCustomerTimers;
-                NPC::SetTestTimerAlternation(
-                    context->alternateCustomerTimers);
-                std::fprintf(
-                    stdout,
-                    "Alternating customer timers: %s%s\n",
-                    context->alternateCustomerTimers ? "enabled" : "disabled",
-                    context->alternateCustomerTimers
-                    ? " (10, 15, 20 seconds)"
-                    : " (10 seconds)");
+                NPC::CycleCustomerWaitDuration();
+                context->customerWaitDuration = NPC::GetSelectedCustomerWaitDuration();
+
+                std::fprintf(stdout, "Customer wait duration: %.0f seconds\n", context->customerWaitDuration);
                 std::fflush(stdout);
             }
 
-            if (key == GLFW_KEY_B && action == GLFW_PRESS &&
-                context != nullptr)
+            if (key == GLFW_KEY_B && action == GLFW_PRESS && context != nullptr)
             {
                 switch (context->renderMode)
                 {
                 case RenderMode::ShadowsFullResolution:
-                    context->renderMode =
-                        RenderMode::NoShadowsFullResolution;
+                    context->renderMode = RenderMode::NoShadowsFullResolution;
                     break;
                 case RenderMode::NoShadowsFullResolution:
-                    context->renderMode =
-                        RenderMode::NoShadowsReducedResolution;
+                    context->renderMode = RenderMode::NoShadowsReducedResolution;
                     break;
                 case RenderMode::NoShadowsReducedResolution:
                     context->renderMode = RenderMode::ShadowsReducedResolution;
@@ -89,6 +68,7 @@ namespace WindowCallbacks
                     modeName = "shadows, half resolution";
                     break;
                 }
+
                 std::fprintf(stdout, "Rendering mode: %s\n", modeName);
                 std::fflush(stdout);
             }
@@ -104,22 +84,15 @@ namespace WindowCallbacks
             }
         }
 
-        void MouseButtonCallback(
-            GLFWwindow* window,
-            int button,
-            int action,
-            int mods)
+        void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
         {
             Movement::MouseButtonCallback(window, button, action, mods);
             if ((button != GLFW_MOUSE_BUTTON_LEFT &&
                  button != GLFW_MOUSE_BUTTON_RIGHT) ||
                 action != GLFW_PRESS)
-            {
                 return;
-            }
 
-            Context* context = static_cast<Context*>(
-                glfwGetWindowUserPointer(window));
+            Context* context = static_cast<Context*>(glfwGetWindowUserPointer(window));
             if (context != nullptr && context->securityCameraActive)
             {
                 context->securityCameraActive = false;
@@ -127,20 +100,18 @@ namespace WindowCallbacks
                 return;
             }
 
-            const Scene::InteractionTarget target =
-                Scene::InteractWithTarget(
-                    Movement::GetCameraPosition(),
-                    Movement::GetCameraFront(),
-                    2.5f * PlayerHitbox::Get().radii.y,
-                    button == GLFW_MOUSE_BUTTON_LEFT);
-            if (target == Scene::InteractionTarget::ComputerScreen &&
-                context != nullptr)
+            const Scene::InteractionTarget target = Scene::InteractWithTarget(
+                Movement::GetCameraPosition(),
+                Movement::GetCameraFront(),
+                2.5f * PlayerHitbox::Get().radii.y,
+                button == GLFW_MOUSE_BUTTON_LEFT);
+
+            if (target == Scene::InteractionTarget::ComputerScreen && context != nullptr)
             {
                 context->securityCameraActive = true;
                 Movement::SetMouseLookEnabled(false);
             }
-            else if (target == Scene::InteractionTarget::Door &&
-                context != nullptr)
+            else if (target == Scene::InteractionTarget::Door && context != nullptr)
             {
                 context->shadowMapsDirty = true;
             }
@@ -158,7 +129,8 @@ namespace WindowCallbacks
           renderMode(RenderMode::ShadowsReducedResolution),
           shadowMapsDirty(false),
           securityCameraActive(false),
-          alternateCustomerTimers(false)
+          testFeaturesEnabled(false),
+          customerWaitDuration(NPC::GetSelectedCustomerWaitDuration())
     {
     }
 

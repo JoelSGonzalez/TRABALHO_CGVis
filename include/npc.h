@@ -33,11 +33,14 @@ namespace NPC
     void Update(float deltaTime);
     void Draw();
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
+    void RenderInteractionTarget(GLint modelUniform);
+
     bool IsCustomerWaiting();
     bool GetCustomerTimeRemaining(float& seconds);
+    void CycleCustomerWaitDuration();
+    float GetSelectedCustomerWaitDuration();
     void ResolveCustomer(bool accepted);
-    void SetTestTimerAlternation(bool enabled);
-    void RenderInteractionTarget(GLint modelUniform);
+    
     void TogglePathVisibility();
 }
 

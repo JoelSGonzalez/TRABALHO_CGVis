@@ -6,6 +6,8 @@
 #include <cstdio>
 
 #include <glm/vec2.hpp>
+#include <cstdio>
+#include <string>
 
 namespace DebugDisplay
 {
@@ -145,18 +147,20 @@ namespace DebugDisplay
             1.0f);
     }
 
-    void ShowProjection(GLFWwindow* window)
+    void ShowTestFeatureState(
+        GLFWwindow* window,
+        bool testFeaturesEnabled)
     {
         if (!Movement::ShowsInfoText())
             return;
 
         const float lineHeight = TextRendering_LineHeight(window);
         const float charWidth = TextRendering_CharWidth(window);
-        const char* projection = Movement::UsesPerspectiveProjection()
-            ? "Perspective"
-            : "Orthographic";
+        const char* state = testFeaturesEnabled
+            ? "Test features: ON (customer timer paused)"
+            : "Test features: OFF";
         const float textWidth =
-            TextRendering_StringWidth(window, projection, 1.0f);
+            TextRendering_StringWidth(window, state, 1.0f);
         const float horizontalPadding = charWidth;
         const float verticalPadding = lineHeight * 0.15f;
         const float x = 1.0f - textWidth - horizontalPadding;
@@ -167,25 +171,30 @@ namespace DebugDisplay
             y - verticalPadding,
             1.0f,
             y + lineHeight + verticalPadding);
-        if (Movement::UsesPerspectiveProjection())
-        {
-            TextRendering_PrintString(
-                window,
-                projection,
-                x,
-                y,
-                1.0f);
-        }
-        else
-        {
-            TextRendering_PrintString(
-                window,
-                projection,
-                x,
-                y,
-                1.0f);
-        }
+        TextRendering_PrintString(window, state, x, y, 1.0f);
     }
+
+    void ShowKeyPressInfo(GLFWwindow* window, const char* format, double value)
+{
+    if (!Movement::ShowsInfoText())
+        return;
+
+    char text[128];
+    std::snprintf(text, sizeof(text), format, value);
+
+    const float lineHeight = TextRendering_LineHeight(window);
+    const float charWidth = TextRendering_CharWidth(window);
+    const float textWidth = TextRendering_StringWidth(window, text, 1.0f);
+
+    const float horizontalPadding = charWidth;
+    const float verticalPadding = lineHeight * 0.15f;
+
+    const float x = 1.0f - textWidth - horizontalPadding;
+    const float y = -1.0f + 2 * lineHeight / 10;
+
+    PrintOverlayPanel(window, x - horizontalPadding, y - verticalPadding, 1.0f, y + lineHeight + verticalPadding);
+    TextRendering_PrintString(window, text, x, y, 1.0f);
+}
 
     void ShowFramesPerSecond(GLFWwindow* window)
     {

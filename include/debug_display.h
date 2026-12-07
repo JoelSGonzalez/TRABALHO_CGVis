@@ -13,8 +13,9 @@ namespace DebugDisplay
         glm::mat4 view,
         glm::mat4 model,
         glm::vec4 modelPoint);
-    void ShowProjection(GLFWwindow* window);
+    void ShowTestFeatureState(GLFWwindow* window, bool testFeaturesEnabled);
     void ShowFramesPerSecond(GLFWwindow* window);
+    void ShowKeyPressInfo(GLFWwindow* window, const char* format, double value);
 }
 
 #endif

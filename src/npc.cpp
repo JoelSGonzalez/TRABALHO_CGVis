@@ -19,8 +19,7 @@ namespace
     constexpr int NPC_PATH_SEGMENTS = 100;
     constexpr bool NPC_SPHERES_ENABLED = true;
     constexpr float NPC_SPHERE_SPEED = 2.25f;
-    constexpr float NPC_CUSTOMER_DEFAULT_WAIT_SECONDS = 10.0f;
-    constexpr float NPC_CUSTOMER_TEST_WAITS[] = { 10.0f, 15.0f, 20.0f };
+    constexpr float NPC_CUSTOMER_WAIT_OPTIONS[] = { 10.0f, 15.0f, 20.0f };
     constexpr float NPC_DOOR_APPROACH_CLEARANCE = 0.3f;
     constexpr float NPC_DOOR_TURNAROUND_WAIT_SECONDS = 0.4f;
     constexpr float NPC_DOOR_OPEN_WAIT_SECONDS = 0.5f;
@@ -63,8 +62,7 @@ namespace
     GLuint g_SphereVertexArray = 0;
     GLuint g_SphereVertexBuffer = 0;
     GLsizei g_SphereVertexCount = 0;
-    bool g_TestTimerAlternation = false;
-    size_t g_NextTestWaitIndex = 0;
+    size_t g_SelectedCustomerWaitIndex = 0;
     bool g_CustomerWaiting = false;
     std::vector<PathDrawRange> g_PathDrawRanges;
     std::vector<glm::vec3> g_RoutePoints[2];
@@ -413,20 +411,8 @@ namespace
             {
                 g_Sphere.distanceAlongRoute =
                     g_RouteLengths[g_Sphere.routeIndex];
-                if (g_TestTimerAlternation)
-                {
-                    g_Sphere.waitRemaining =
-                        NPC_CUSTOMER_TEST_WAITS[g_NextTestWaitIndex];
-                    g_NextTestWaitIndex =
-                        (g_NextTestWaitIndex + 1) %
-                        (sizeof(NPC_CUSTOMER_TEST_WAITS) /
-                         sizeof(NPC_CUSTOMER_TEST_WAITS[0]));
-                }
-                else
-                {
-                    g_Sphere.waitRemaining =
-                        NPC_CUSTOMER_DEFAULT_WAIT_SECONDS;
-                }
+                g_Sphere.waitRemaining =
+                    NPC_CUSTOMER_WAIT_OPTIONS[g_SelectedCustomerWaitIndex];
                 g_CustomerWaiting = true;
                 g_Sphere.state = SphereState::Waiting;
             }
@@ -636,7 +622,10 @@ namespace NPC
     {
         g_RenderContext = renderContext;
         g_PathsVisible = false;
+        g_SelectedCustomerWaitIndex = 0;
+
         InitializePathVisualization(yardStart, corridorStart, endpoint);
+
         if (NPC_SPHERES_ENABLED)
         {
             g_RandomEngine.seed(std::random_device()());
@@ -685,6 +674,21 @@ namespace NPC
         return true;
     }
 
+    void CycleCustomerWaitDuration()
+    {
+        constexpr size_t optionCount =
+            sizeof(NPC_CUSTOMER_WAIT_OPTIONS) /
+            sizeof(NPC_CUSTOMER_WAIT_OPTIONS[0]);
+
+        g_SelectedCustomerWaitIndex =
+            (g_SelectedCustomerWaitIndex + 1) % optionCount;
+    }
+
+    float GetSelectedCustomerWaitDuration()
+    {
+        return NPC_CUSTOMER_WAIT_OPTIONS[g_SelectedCustomerWaitIndex];
+    }
+
     void ResolveCustomer(bool accepted)
     {
         if (!IsCustomerWaiting())
@@ -698,12 +702,6 @@ namespace NPC
             "Customer %s.\n",
             accepted ? "accepted" : "rejected");
         std::fflush(stdout);
-    }
-
-    void SetTestTimerAlternation(bool enabled)
-    {
-        g_TestTimerAlternation = enabled;
-        g_NextTestWaitIndex = 0;
     }
 
     void RenderInteractionTarget(GLint modelUniform)
