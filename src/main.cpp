@@ -50,6 +50,16 @@
 // Headers locais, definidos na pasta "include/"
 #include "utils.h"
 #include "matrices.h"
+
+#ifndef PROJECT_ROOT
+#define PROJECT_ROOT "../.."
+#endif
+
+std::string ProjectPath(const std::string& relativePath)
+{
+    return std::string(PROJECT_ROOT) + "/" + relativePath;
+}
+
 // Estrutura que representa um modelo geométrico carregado a partir de um
 // arquivo ".obj". Veja https://en.wikipedia.org/wiki/Wavefront_.obj_file .
 struct ObjModel
@@ -404,8 +414,10 @@ void DrawObjectsFromTheScene(
 
 void CreateDirectLightShadowMaps()
 {
-    const GLuint vertexShader = LoadShader_Vertex("../../src/direct_shadow_vertex.glsl");
-    const GLuint fragmentShader = LoadShader_Fragment("../../src/direct_shadow_fragment.glsl");
+    const GLuint vertexShader =
+        LoadShader_Vertex(ProjectPath("src/direct_shadow_vertex.glsl").c_str());
+    const GLuint fragmentShader =
+        LoadShader_Fragment(ProjectPath("src/direct_shadow_fragment.glsl").c_str());
     g_DirectShadowProgramID = CreateGpuProgram(vertexShader, fragmentShader);
     g_ShadowModelUniform = glGetUniformLocation(g_DirectShadowProgramID, "model");
     g_ShadowLightViewProjectionUniform =
@@ -718,12 +730,13 @@ int main(int argc, char* argv[])
     LoadShadersFromFiles();
 
     // Carregamos imagens para serem utilizadas como textura
-    g_TextureImage0 = LoadTextureImage("../../data/red_brick_diff_1k.jpg", GL_CLAMP_TO_EDGE, 0); // TextureImage0
-    g_TextureImage1 = LoadTextureImage("../../data/rocky_terrain_02_diff_1k.jpg", GL_CLAMP_TO_EDGE, 1); // TextureImage1
-    g_TextureImage2 = LoadTextureImage("../../data/floor_tiles_06_diff_4k.jpg", GL_REPEAT, 2); // TextureImage2
+    g_TextureImage0 = LoadTextureImage(ProjectPath("data/red_brick_diff_1k.jpg").c_str(), GL_CLAMP_TO_EDGE, 0); // TextureImage0
+    g_TextureImage1 = LoadTextureImage(ProjectPath("data/rocky_terrain_02_diff_1k.jpg").c_str(), GL_CLAMP_TO_EDGE, 1); // TextureImage1
+    g_TextureImage2 = LoadTextureImage(ProjectPath("data/floor_tiles_06_diff_4k.jpg").c_str(), GL_REPEAT, 2); // TextureImage2
 
     // Construímos a representação de objetos geométricos através de malhas de triângulos
-    ObjModel architecturemodel("../../data/architecture.obj");
+    const std::string architecturePath = ProjectPath("data/architecture.obj");
+    ObjModel architecturemodel(architecturePath.c_str());
     ComputeNormals(&architecturemodel);
     std::vector<GLuint> architectureMaterialTextures;
     std::map<std::string, GLuint> loadedMaterialTextures;
@@ -738,7 +751,8 @@ int main(int argc, char* argv[])
         auto texture = loadedMaterialTextures.find(material.diffuse_texname);
         if (texture == loadedMaterialTextures.end())
         {
-            const std::string filename = "../../data/" + material.diffuse_texname;
+            const std::string filename =
+                ProjectPath("data/" + material.diffuse_texname);
             const GLuint textureId = LoadTextureImage(filename.c_str(), GL_REPEAT, 0);
             texture = loadedMaterialTextures.emplace(material.diffuse_texname, textureId).first;
         }
@@ -1080,8 +1094,10 @@ void LoadShadersFromFiles()
     //       |
     //       o-- shader_fragment.glsl
     //
-    GLuint vertex_shader_id = LoadShader_Vertex("../../src/shader_vertex.glsl");
-    GLuint fragment_shader_id = LoadShader_Fragment("../../src/shader_fragment.glsl");
+    GLuint vertex_shader_id =
+        LoadShader_Vertex(ProjectPath("src/shader_vertex.glsl").c_str());
+    GLuint fragment_shader_id =
+        LoadShader_Fragment(ProjectPath("src/shader_fragment.glsl").c_str());
 
     // Deletamos o programa de GPU anterior, caso ele exista.
     if ( g_GpuProgramID != 0 )

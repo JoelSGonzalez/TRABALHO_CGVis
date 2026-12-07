@@ -63,6 +63,8 @@ endforeach()
 add_executable(${EXECUTABLE_NAME} ${SOURCES})
 
 target_include_directories(${EXECUTABLE_NAME} BEFORE PRIVATE ${PROJECT_SOURCE_DIR}/include)
+file(TO_CMAKE_PATH "${PROJECT_SOURCE_DIR}" PROJECT_ROOT_PATH)
+target_compile_definitions(${EXECUTABLE_NAME} PRIVATE PROJECT_ROOT="${PROJECT_ROOT_PATH}")
 
 add_custom_target(run
   COMMAND $<TARGET_FILE:${EXECUTABLE_NAME}>
