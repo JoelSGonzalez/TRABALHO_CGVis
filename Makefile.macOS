@@ -1,13 +1,25 @@
-# Library load path para o homebrew em M1 Macs atualizado com base na sugestão
-# do aluno Matheus de Moraes Costa em 2022/2.
+TARGET := bin/macOS/main
+SOURCES := src/main.cpp src/correcao.cpp src/glad.c src/textrendering.cpp src/tiny_obj_loader.cpp src/stb_image.cpp
+HEADERS := $(shell find include -type f 2>/dev/null)
+BREW_PREFIX := $(shell brew --prefix 2>/dev/null)
 
-./bin/macOS/main: src/*.cpp include/*.h
+CXXFLAGS := -std=c++11 -Wall -Wno-deprecated-declarations -Wno-unused-function -g -I./include
+LDFLAGS := -framework OpenGL -lm -ldl -lpthread
+ifneq ($(BREW_PREFIX),)
+CXXFLAGS += -I$(BREW_PREFIX)/include
+LDFLAGS += -L$(BREW_PREFIX)/lib
+endif
+
+$(TARGET): $(SOURCES) $(HEADERS)
 	mkdir -p bin/macOS
-	g++ -std=c++11 -Wall -Wno-deprecated-declarations -Wno-unused-function -g -I ./include/ -o ./bin/macOS/main src/main.cpp src/glad.c src/textrendering.cpp src/tiny_obj_loader.cpp src/stb_image.cpp -framework OpenGL -L/usr/local/lib -L/opt/homebrew/Cellar -lglfw -lm -ldl -lpthread
+	g++ $(CXXFLAGS) -o $@ $(SOURCES) $(LDFLAGS) -lglfw
 
-.PHONY: clean run
+.PHONY: all clean run
+
+all: $(TARGET)
+
 clean:
-	rm -f bin/macOS/main
+	cmake -E rm -rf bin/macOS
 
-run: ./bin/macOS/main
+run: $(TARGET)
 	cd bin/macOS && ./main

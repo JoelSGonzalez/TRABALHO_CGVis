@@ -27,11 +27,14 @@ set(CMAKE_CXX_EXTENSIONS        OFF)
 if(WIN32)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG   "${PROJECT_SOURCE_DIR}/bin/Debug")
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PROJECT_SOURCE_DIR}/bin/Release")
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_SOURCE_DIR}/bin/RelWithDebInfo")
+elseif(APPLE)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/macOS")
 elseif(UNIX)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/Linux")
 endif()
 
-if(NOT CMAKE_BUILD_TYPE)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug)
 endif()
 message(STATUS
@@ -61,6 +64,13 @@ add_executable(${EXECUTABLE_NAME} ${SOURCES})
 
 target_include_directories(${EXECUTABLE_NAME} BEFORE PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
+add_custom_target(run
+  COMMAND $<TARGET_FILE:${EXECUTABLE_NAME}>
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:${EXECUTABLE_NAME}>
+  DEPENDS ${EXECUTABLE_NAME}
+  USES_TERMINAL
+)
+
 if(WIN32)
 
   if(MINGW)
@@ -82,9 +92,9 @@ if(WIN32)
       # NOTE: É importante que o primeiro teste seja buscando pela
       # string ucrt64 no output do compilador, pois a string "mingw64"
       # sempre aparece no output (mesmo quando ucrt64 é a libc utilizada).
-      if (COMPILER_VERSION_OUTPUT MATCHES "ucrt64")
+      if (COMPILER_VERSION_OUTPUT MATCHES "ucrt64" OR CMAKE_SIZEOF_VOID_P EQUAL 8 AND COMPILER_VERSION_OUTPUT MATCHES "ucrt")
         set(LIBGLFW ${PROJECT_SOURCE_DIR}/lib-ucrt-64/libglfw3.a)
-      elseif (COMPILER_VERSION_OUTPUT MATCHES "mingw64")
+      elseif (COMPILER_VERSION_OUTPUT MATCHES "mingw64" OR CMAKE_SIZEOF_VOID_P EQUAL 8)
         set(LIBGLFW ${PROJECT_SOURCE_DIR}/lib-mingw-64/libglfw3.a)
       else()
         set(LIBGLFW ${PROJECT_SOURCE_DIR}/lib-mingw-32/libglfw3.a)
@@ -100,19 +110,30 @@ if(WIN32)
   endif()
 
   message(STATUS "LIBGLFW = ${LIBGLFW}")
+  if(NOT EXISTS "${LIBGLFW}")
+    message(FATAL_ERROR "GLFW library not found: ${LIBGLFW}")
+  endif()
 
   target_link_libraries(${EXECUTABLE_NAME} ${LIBGLFW} gdi32 opengl32)
+
+elseif(APPLE)
+  find_package(OpenGL REQUIRED)
+  execute_process(
+    COMMAND brew --prefix
+    RESULT_VARIABLE BREW_PREFIX_RESULT
+    OUTPUT_VARIABLE BREW_PREFIX
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+  )
+  if(BREW_PREFIX_RESULT EQUAL 0)
+    list(PREPEND CMAKE_PREFIX_PATH "${BREW_PREFIX}")
+  endif()
+  find_package(glfw3 REQUIRED)
+  target_compile_options(${EXECUTABLE_NAME} PRIVATE -Wall -Wno-unused-function)
+  target_link_libraries(${EXECUTABLE_NAME} OpenGL::GL glfw)
 
 elseif(UNIX)
 
   target_compile_options(${EXECUTABLE_NAME} PRIVATE -Wall -Wno-unused-function)
-
-  # Add custom target for 'run'
-  add_custom_target(run
-      COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ./main
-      DEPENDS main
-      USES_TERMINAL
-  )
 
   find_package(OpenGL REQUIRED)
   find_package(X11 REQUIRED)
