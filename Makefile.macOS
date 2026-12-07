@@ -1,6 +1,6 @@
 TARGET := bin/macOS/main
 SOURCES := src/main.cpp src/correcao.cpp src/glad.c src/textrendering.cpp src/tiny_obj_loader.cpp src/stb_image.cpp
-HEADERS := $(shell find include -type f)
+HEADERS := $(shell find include -type f 2>/dev/null)
 BREW_PREFIX := $(shell brew --prefix 2>/dev/null)
 
 CXXFLAGS := -std=c++11 -Wall -Wno-deprecated-declarations -Wno-unused-function -g -I./include
