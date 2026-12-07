@@ -426,9 +426,10 @@ int main(int argc, char* argv[])
         architectureMaterialTextures.push_back(texture->second);
     }
     BuildTrianglesAndAddToVirtualScene(&architecturemodel, architectureMaterialTextures);
-    PrintVirtualObjectPosition("Mball");
-
-
+    PrintVirtualObjectPosition("NPC_starting_point_corridor");
+    PrintVirtualObjectPosition("NPC_endpoint");
+    PrintVirtualObjectPosition("NPC_starting_point_yard");
+    
 
     if ( argc > 1 )
     {
