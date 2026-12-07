@@ -143,7 +143,7 @@ GLuint LoadTextureImage(
     GLenum wrap_mode = GL_CLAMP_TO_EDGE,
     GLuint textureunit = 0); // Função que carrega imagens de textura
 void DrawVirtualObject(const char* object_name); // Desenha um objeto armazenado em g_VirtualScene
-void CreateDirectLightShadowMaps();
+void InitializePointShadowMap();
 void RenderDirectLightShadowMaps();
 GLuint LoadShader_Vertex(const char* filename);   // Carrega um vertex shader
 GLuint LoadShader_Fragment(const char* filename); // Carrega um fragment shader
@@ -411,35 +411,7 @@ void DrawPlayerHitbox()
     glDisable(GL_BLEND);
 }
 
-void DrawPlayerHitbox()
-{
-    if (!PlayerHitbox::IsVisible())
-        return;
-
-    const PlayerHitbox::EllipsoidShape& shape = PlayerHitbox::Get();
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
-    glUniform1i(g_object_id_uniform, MATERIAL_COLOR);
-    glUniform3f(g_material_color_uniform, 0.1f, 0.9f, 0.25f);
-    glUniform3f(g_material_specular_uniform, 0.0f, 0.0f, 0.0f);
-    glUniform1f(g_shininess_uniform, 1.0f);
-    glUniform1f(g_opacity_uniform, 0.45f);
-    glUniform4f(g_bbox_min_uniform, -1.0f, -1.0f, -1.0f, 1.0f);
-    glUniform4f(g_bbox_max_uniform, 1.0f, 1.0f, 1.0f, 1.0f);
-    glBindVertexArray(PlayerHitbox::GetVertexArray());
-    const glm::mat4 model =
-        Matrix_Translate(shape.center.x, shape.center.y, shape.center.z) *
-        Matrix_Scale(shape.radii.x, shape.radii.y, shape.radii.z);
-    glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
-    glDrawArrays(GL_TRIANGLES, 0, PlayerHitbox::GetVertexCount());
-
-    glBindVertexArray(0);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
-}
-
-void CreateDirectLightShadowMaps()
+void InitializePointShadowMap()
 {
     const GLuint vertexShader =
         LoadShader_Vertex(ProjectPath("src/direct_shadow_vertex.glsl").c_str());
@@ -830,7 +802,7 @@ int main(int argc, char* argv[])
             boundsMin.y - 1.0f,
             (boundsMin.z + boundsMax.z) * 0.5f);
     }
-    CreateDirectLightShadowMaps();
+    InitializePointShadowMap();
     const SceneObject& yardGrass = g_VirtualScene.at("Grass");
     const float cementStartZ =
         FindNearFloorEdgeZ(
