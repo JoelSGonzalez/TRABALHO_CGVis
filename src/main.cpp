@@ -179,6 +179,131 @@ namespace
         glEnable(GL_DEPTH_TEST);
     }
 
+    const char* GetInteractionActionCaption(
+        Scene::InteractionTarget target)
+    {
+        switch (target)
+        {
+        case Scene::InteractionTarget::Window:
+            return "Open/close both windows";
+        case Scene::InteractionTarget::Door:
+            return "Open/close door";
+        case Scene::InteractionTarget::ComputerScreen:
+            return "View security camera";
+        default:
+            return nullptr;
+        }
+    }
+
+    void RenderCrosshairPrompt(
+        GLFWwindow* window,
+        const Scene::InteractionHit& hit,
+        bool securityCameraActive,
+        int width,
+        int height)
+    {
+        if (width <= 0 || height <= 0)
+            return;
+
+        const char* caption = securityCameraActive
+            ? "Exit security camera"
+            : GetInteractionActionCaption(hit.target);
+        if (caption == nullptr)
+        {
+            const float outlineHalfWidth = 4.0f / width;
+            const float outlineHalfHeight = 4.0f / height;
+            const float crosshairHalfWidth = 2.0f / width;
+            const float crosshairHalfHeight = 2.0f / height;
+            TextRendering_PrintRectangle(
+                -outlineHalfWidth,
+                -outlineHalfHeight,
+                outlineHalfWidth,
+                outlineHalfHeight,
+                0.02f,
+                0.02f,
+                0.02f,
+                1.0f);
+            TextRendering_PrintRectangle(
+                -crosshairHalfWidth,
+                -crosshairHalfHeight,
+                crosshairHalfWidth,
+                crosshairHalfHeight,
+                1.0f,
+                1.0f,
+                1.0f,
+                1.0f);
+            return;
+        }
+
+        const float pixelsToNdcX = 2.0f / width;
+        const float pixelsToNdcY = 2.0f / height;
+        const float radiusPixels = 18.0f;
+        const float radiusX = radiusPixels * pixelsToNdcX;
+        const float radiusY = radiusPixels * pixelsToNdcY;
+        TextRendering_PrintCircle(
+            0.0f,
+            0.0f,
+            radiusX,
+            radiusY,
+            true,
+            0.025f,
+            0.035f,
+            0.05f,
+            0.86f);
+        TextRendering_PrintCircle(
+            0.0f,
+            0.0f,
+            radiusX,
+            radiusY,
+            false,
+            0.95f,
+            0.95f,
+            0.88f,
+            1.0f);
+
+        const std::string key = "F";
+        const float keyWidth = TextRendering_StringWidth(window, key, 1.0f);
+        const float lineHeight = TextRendering_LineHeight(window);
+        TextRendering_PrintStringColored(
+            window,
+            key,
+            -0.5f * keyWidth,
+            -0.36f * lineHeight,
+            1.0f,
+            1.0f,
+            1.0f,
+            0.94f,
+            1.0f);
+
+        const float captionScale = 0.8f;
+        const float captionWidth =
+            TextRendering_StringWidth(window, caption, captionScale);
+        const float captionLineHeight = captionScale * lineHeight;
+        const float captionBaseline =
+            -radiusY - 4.0f * pixelsToNdcY - captionLineHeight;
+        const float horizontalPadding = 8.0f * pixelsToNdcX;
+        const float verticalPadding = 3.0f * pixelsToNdcY;
+        TextRendering_PrintRectangle(
+            -0.5f * captionWidth - horizontalPadding,
+            captionBaseline - verticalPadding,
+            0.5f * captionWidth + horizontalPadding,
+            captionBaseline + captionLineHeight + verticalPadding,
+            0.025f,
+            0.035f,
+            0.05f,
+            0.82f);
+        TextRendering_PrintStringColored(
+            window,
+            caption,
+            -0.5f * captionWidth,
+            captionBaseline,
+            captionScale,
+            0.95f,
+            0.95f,
+            0.88f,
+            1.0f);
+    }
+
     void ResizeRenderTarget(RenderTarget& target, int width, int height)
     {
         if (target.framebuffer == 0)
@@ -674,32 +799,12 @@ int main(int argc, char* argv[])
         }
         DebugDisplay::ShowProjection(window);
         DebugDisplay::ShowFramesPerSecond(window);
-        if (!callbackContext.securityCameraActive &&
-            outputWidth > 0 && outputHeight > 0)
-        {
-            const float outlineHalfWidth = 4.0f / outputWidth;
-            const float outlineHalfHeight = 4.0f / outputHeight;
-            const float crosshairHalfWidth = 2.0f / outputWidth;
-            const float crosshairHalfHeight = 2.0f / outputHeight;
-            TextRendering_PrintRectangle(
-                -outlineHalfWidth,
-                -outlineHalfHeight,
-                outlineHalfWidth,
-                outlineHalfHeight,
-                0.02f,
-                0.02f,
-                0.02f,
-                1.0f);
-            TextRendering_PrintRectangle(
-                -crosshairHalfWidth,
-                -crosshairHalfHeight,
-                crosshairHalfWidth,
-                crosshairHalfHeight,
-                1.0f,
-                1.0f,
-                1.0f,
-                1.0f);
-        }
+        RenderCrosshairPrompt(
+            window,
+            interactionHit,
+            callbackContext.securityCameraActive,
+            outputWidth,
+            outputHeight);
         glfwSwapBuffers(window);
         glfwPollEvents();
     }

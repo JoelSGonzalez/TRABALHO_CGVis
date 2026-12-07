@@ -1,6 +1,8 @@
 // Based on http://hamelot.io/visualization/opengl-text-without-any-external-libraries/
 //   and on https://github.com/rougier/freetype-gl
+#include <cmath>
 #include <string>
+#include <vector>
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -170,6 +172,21 @@ void TextRendering_PrintString(
     float y,
     float scale = 1.0f)
 {
+    TextRendering_PrintStringColored(
+        window, str, x, y, scale, 0.0f, 0.0f, 0.0f, 1.0f);
+}
+
+void TextRendering_PrintStringColored(
+    GLFWwindow* window,
+    const std::string& str,
+    float x,
+    float y,
+    float scale,
+    float red,
+    float green,
+    float blue,
+    float opacity)
+{
     scale *= textscale;
     int width, height;
     glfwGetWindowSize(window, &width, &height);
@@ -222,7 +239,7 @@ void TextRendering_PrintString(
 
         glUseProgram(textprogram_id);
         glUniform1i(solidColorUniform, GL_FALSE);
-        glUniform4f(textColorUniform, 0.0f, 0.0f, 0.0f, 1.0f);
+        glUniform4f(textColorUniform, red, green, blue, opacity);
         glBindVertexArray(textVAO);
 
         glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -300,6 +317,64 @@ void TextRendering_PrintRectangle(
     glUniform4f(textColorUniform, red, green, blue, opacity);
     glBindVertexArray(textVAO);
     glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+    glUseProgram(0);
+    glDepthFunc(GL_LESS);
+    glDisable(GL_BLEND);
+}
+
+void TextRendering_PrintCircle(
+    float centerX,
+    float centerY,
+    float radiusX,
+    float radiusY,
+    bool filled,
+    float red,
+    float green,
+    float blue,
+    float opacity)
+{
+    if (radiusX <= 0.0f || radiusY <= 0.0f)
+        return;
+
+    const int segmentCount = 48;
+    std::vector<float> data;
+    if (filled)
+    {
+        data.push_back(centerX);
+        data.push_back(centerY);
+        data.push_back(0.0f);
+        data.push_back(0.0f);
+    }
+
+    const int perimeterVertices = filled ? segmentCount + 1 : segmentCount;
+    for (int segment = 0; segment < perimeterVertices; ++segment)
+    {
+        const float angle =
+            2.0f * 3.14159265358979323846f * segment / segmentCount;
+        data.push_back(centerX + radiusX * std::cos(angle));
+        data.push_back(centerY + radiusY * std::sin(angle));
+        data.push_back(0.0f);
+        data.push_back(0.0f);
+    }
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthFunc(GL_ALWAYS);
+    glBindBuffer(GL_ARRAY_BUFFER, textVBO);
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        static_cast<GLsizeiptr>(data.size() * sizeof(float)),
+        data.data(),
+        GL_DYNAMIC_DRAW);
+    glUseProgram(textprogram_id);
+    glUniform1i(solidColorUniform, GL_TRUE);
+    glUniform4f(textColorUniform, red, green, blue, opacity);
+    glBindVertexArray(textVAO);
+    glDrawArrays(
+        filled ? GL_TRIANGLE_FAN : GL_LINE_LOOP,
+        0,
+        static_cast<GLsizei>(data.size() / 4));
     glBindVertexArray(0);
     glUseProgram(0);
     glDepthFunc(GL_LESS);

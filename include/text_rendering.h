@@ -20,11 +20,31 @@ void TextRendering_PrintString(
     float x,
     float y,
     float scale);
+void TextRendering_PrintStringColored(
+    GLFWwindow* window,
+    const std::string& str,
+    float x,
+    float y,
+    float scale,
+    float red,
+    float green,
+    float blue,
+    float opacity);
 void TextRendering_PrintRectangle(
     float left,
     float bottom,
     float right,
     float top,
+    float red,
+    float green,
+    float blue,
+    float opacity);
+void TextRendering_PrintCircle(
+    float centerX,
+    float centerY,
+    float radiusX,
+    float radiusY,
+    bool filled,
     float red,
     float green,
     float blue,
