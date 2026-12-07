@@ -894,7 +894,7 @@ int main(int argc, char* argv[])
         {
             // Projeção Perspectiva.
             // Para definição do field of view (FOV), veja slides 205-215 do documento Aula_09_Projecoes.pdf.
-            float field_of_view = 3.141592 / 3.0f;
+            float field_of_view = 3.141592f / 3.0f;
             projection = Matrix_Perspective(field_of_view, g_ScreenRatio, nearplane, farplane);
         }
         else
@@ -1099,7 +1099,7 @@ void DrawVirtualObject(const char* object_name)
     // http://docs.gl/gl3/glDrawElements.
     glDrawElements(
         g_VirtualScene[object_name].rendering_mode,
-        g_VirtualScene[object_name].num_indices,
+        static_cast<GLsizei>(g_VirtualScene[object_name].num_indices),
         GL_UNSIGNED_INT,
         (void*)(g_VirtualScene[object_name].first_index * sizeof(GLuint))
     );
@@ -1337,7 +1337,7 @@ void ComputeNormals(ObjModel* model)
                 {
                     tinyobj::index_t idx = model->shapes[shape].mesh.indices[3*triangle + vertex];
                     model->shapes[shape].mesh.indices[3*triangle + vertex].normal_index =
-                        normal_indices[ idx.vertex_index ];
+                        static_cast<int>(normal_indices[ idx.vertex_index ]);
                 }
             }
         }
@@ -1586,7 +1586,7 @@ void LoadShader(const char* filename, GLuint shader_id)
     try {
         file.exceptions(std::ifstream::failbit);
         file.open(filename);
-    } catch ( std::exception& e ) {
+    } catch ( const std::exception& ) {
         fprintf(stderr, "ERROR: Cannot open file \"%s\".\n", filename);
         std::exit(EXIT_FAILURE);
     }

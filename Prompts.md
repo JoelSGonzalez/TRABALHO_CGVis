@@ -53,3 +53,7 @@
 - make each path consist of at most three joined curves
 - corridor path curves in a weird way. do this: segment1 run parallel to the corridor wall and turn 90 degrees to run parallel to front wall until about halfway to the door, segment2 runs parallel to front wall turning in front of the door ending inside the arch, from there to endpoint in a basically straight line. the yard path can be simplified to 2 segments: segment1 walks straight, turns into the door, stops in the arch; segment2 same as corridor segment3
 - fine-tune the yard route as a single segment and the corridor route as two joined segments by adjusting their control points before locking in the preferred paths
+
+### General stuff
+
+ - resolve warnings
