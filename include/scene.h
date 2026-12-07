@@ -9,6 +9,7 @@
 #include <tiny_obj_loader.h>
 
 #include <string>
+#include <cstddef>
 #include <vector>
 
 namespace Scene
@@ -35,7 +36,14 @@ namespace Scene
     {
         None,
         Window,
-        Door
+        Door,
+        ComputerScreen
+    };
+
+    struct InteractionHit
+    {
+        InteractionTarget target;
+        std::size_t instanceIndex;
     };
 
     ObjModel LoadModel(
@@ -44,10 +52,20 @@ namespace Scene
     void LoadObjectInstances(const char* filename);
     void ToggleFrontWindows();
     void ToggleEntryDoor();
+    bool IsEntryDoorOpen();
+    Bounds GetEntryDoorClosedBounds();
+    bool DoBoundsIntersect(const Bounds& first, const Bounds& second);
     InteractionTarget InteractWithTarget(
         const glm::vec3& origin,
         const glm::vec3& direction,
         float maxDistance);
+    InteractionHit GetInteractionHit(
+        const glm::vec3& origin,
+        const glm::vec3& direction,
+        float maxDistance);
+    void RenderInteractionTarget(
+        const InteractionHit& hit,
+        GLint modelUniform);
     GLuint LoadTextureImage(
         const char* filename,
         GLenum wrapMode = GL_CLAMP_TO_EDGE,

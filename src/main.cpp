@@ -2,11 +2,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
+#include <glm/geometric.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -28,23 +30,163 @@ namespace
     constexpr float FogStartOffset = 0.0f;
     constexpr float FogEndDistance = 3.1f;
     constexpr float FogDensity = 1.2f;
+    constexpr float InteractionOutlineThicknessPixels = 10.0f;
     const glm::vec3 FogColor(0.001f, 0.0009f, 0.0012f);
+    const glm::vec3 CorridorCameraPosition(11.85f, 2.45f, -8.85f);
+    const glm::vec3 CorridorCameraWallEdgeTarget(
+        7.0765f, 1.4f, -5.5106f);
 
     struct RenderTarget
     {
         GLuint framebuffer;
         GLuint colorTexture;
+        GLuint maskFramebuffer;
+        GLuint maskTexture;
         GLuint depthBuffer;
         int width;
         int height;
     };
+
+    struct InteractionMaskProgram
+    {
+        GLuint id;
+        GLint model;
+        GLint view;
+        GLint projection;
+    };
+
+    struct InteractionCompositeProgram
+    {
+        GLuint id;
+        GLint maskTexture;
+        GLint viewportSize;
+        GLint thicknessPixels;
+    };
+
+    InteractionMaskProgram CreateInteractionMaskProgram()
+    {
+        const std::string vertexPath =
+            ProjectPaths::Resolve("src/interaction_outline_vertex.glsl");
+        const std::string fragmentPath =
+            ProjectPaths::Resolve("src/interaction_outline_fragment.glsl");
+        const GLuint vertexShader =
+            ShaderProgram::LoadShaderVertex(vertexPath.c_str());
+        const GLuint fragmentShader =
+            ShaderProgram::LoadShaderFragment(fragmentPath.c_str());
+        InteractionMaskProgram program = {};
+        program.id = ShaderProgram::CreateGpuProgram(
+            vertexShader, fragmentShader);
+        program.model = glGetUniformLocation(program.id, "model");
+        program.view = glGetUniformLocation(program.id, "view");
+        program.projection = glGetUniformLocation(program.id, "projection");
+        return program;
+    }
+
+    InteractionCompositeProgram CreateInteractionCompositeProgram()
+    {
+        const std::string vertexPath =
+            ProjectPaths::Resolve(
+                "src/interaction_outline_composite_vertex.glsl");
+        const std::string fragmentPath =
+            ProjectPaths::Resolve(
+                "src/interaction_outline_composite_fragment.glsl");
+        const GLuint vertexShader =
+            ShaderProgram::LoadShaderVertex(vertexPath.c_str());
+        const GLuint fragmentShader =
+            ShaderProgram::LoadShaderFragment(fragmentPath.c_str());
+        InteractionCompositeProgram program = {};
+        program.id = ShaderProgram::CreateGpuProgram(
+            vertexShader, fragmentShader);
+        program.maskTexture =
+            glGetUniformLocation(program.id, "interaction_mask");
+        program.viewportSize =
+            glGetUniformLocation(program.id, "viewport_size");
+        program.thicknessPixels =
+            glGetUniformLocation(program.id, "outline_thickness_pixels");
+        glUseProgram(program.id);
+        glUniform1i(program.maskTexture, 0);
+        glUseProgram(0);
+        return program;
+    }
+
+    void RenderInteractionMask(
+        const Scene::InteractionHit& hit,
+        GLuint maskFramebuffer,
+        const InteractionMaskProgram& program,
+        const glm::mat4& view,
+        const glm::mat4& projection,
+        int width,
+        int height)
+    {
+        if (width <= 0 || height <= 0)
+            return;
+
+        glBindFramebuffer(GL_FRAMEBUFFER, maskFramebuffer);
+        glViewport(0, 0, width, height);
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (hit.target == Scene::InteractionTarget::None)
+            return;
+
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDepthMask(GL_FALSE);
+
+        glUseProgram(program.id);
+        glUniformMatrix4fv(
+            program.view, 1, GL_FALSE, glm::value_ptr(view));
+        glUniformMatrix4fv(
+            program.projection, 1, GL_FALSE, glm::value_ptr(projection));
+        Scene::RenderInteractionTarget(hit, program.model);
+
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LESS);
+        glUseProgram(0);
+    }
+
+    void CompositeInteractionOutline(
+        GLuint vertexArray,
+        GLuint maskTexture,
+        const InteractionCompositeProgram& program,
+        int width,
+        int height)
+    {
+        if (width <= 0 || height <= 0)
+            return;
+
+        glViewport(0, 0, width, height);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glUseProgram(program.id);
+        glUniform2f(
+            program.viewportSize,
+            static_cast<float>(width),
+            static_cast<float>(height));
+        glUniform1f(
+            program.thicknessPixels,
+            InteractionOutlineThicknessPixels);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, maskTexture);
+        glBindVertexArray(vertexArray);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindVertexArray(0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glUseProgram(0);
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        glEnable(GL_DEPTH_TEST);
+    }
 
     void ResizeRenderTarget(RenderTarget& target, int width, int height)
     {
         if (target.framebuffer == 0)
         {
             glGenFramebuffers(1, &target.framebuffer);
+            glGenFramebuffers(1, &target.maskFramebuffer);
             glGenTextures(1, &target.colorTexture);
+            glGenTextures(1, &target.maskTexture);
             glGenRenderbuffers(1, &target.depthBuffer);
         }
 
@@ -59,6 +201,23 @@ namespace
         GLint previousTexture = 0;
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
         glBindTexture(GL_TEXTURE_2D, target.colorTexture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA8,
+            width,
+            height,
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            nullptr);
+        glBindTexture(GL_TEXTURE_2D, target.maskTexture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTexImage2D(
             GL_TEXTURE_2D,
             0,
@@ -93,9 +252,79 @@ namespace
         {
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             throw std::runtime_error(
-                "Reduced-resolution framebuffer is incomplete.");
+                "Scene framebuffer is incomplete.");
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, target.maskFramebuffer);
+        glFramebufferTexture2D(
+            GL_FRAMEBUFFER,
+            GL_COLOR_ATTACHMENT0,
+            GL_TEXTURE_2D,
+            target.maskTexture,
+            0);
+        glFramebufferRenderbuffer(
+            GL_FRAMEBUFFER,
+            GL_DEPTH_ATTACHMENT,
+            GL_RENDERBUFFER,
+            target.depthBuffer);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) !=
+            GL_FRAMEBUFFER_COMPLETE)
+        {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            throw std::runtime_error(
+                "Interaction mask framebuffer is incomplete.");
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
+    Scene::InteractionHit GetCameraViewInteractionHit(
+        const glm::vec3& cameraPosition,
+        const glm::vec3& cameraFront,
+        float maxDistance)
+    {
+        Scene::InteractionHit hit =
+            Scene::GetInteractionHit(
+                cameraPosition, cameraFront, maxDistance);
+        if (hit.target != Scene::InteractionTarget::None)
+            return hit;
+
+        const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+        const glm::vec3 cameraRight =
+            glm::normalize(glm::cross(cameraFront, worldUp));
+        const glm::vec3 cameraUp =
+            glm::normalize(glm::cross(cameraRight, cameraFront));
+        const float horizontalOffsets[] = { -0.25f, 0.0f, 0.25f };
+        const float verticalOffsets[] = { -0.1f, 0.0f, 0.1f };
+        float closestOffsetSquared =
+            std::numeric_limits<float>::max();
+
+        for (const float horizontalOffset : horizontalOffsets)
+        {
+            for (const float verticalOffset : verticalOffsets)
+            {
+                if (horizontalOffset == 0.0f && verticalOffset == 0.0f)
+                    continue;
+
+                const glm::vec3 rayDirection = glm::normalize(
+                    cameraFront +
+                    horizontalOffset * cameraRight +
+                    verticalOffset * cameraUp);
+                const Scene::InteractionHit candidate =
+                    Scene::GetInteractionHit(
+                        cameraPosition, rayDirection, maxDistance);
+                const float offsetSquared =
+                    horizontalOffset * horizontalOffset +
+                    verticalOffset * verticalOffset;
+                if (candidate.target != Scene::InteractionTarget::None &&
+                    offsetSquared < closestOffsetSquared)
+                {
+                    hit = candidate;
+                    closestOffsetSquared = offsetSquared;
+                }
+            }
+        }
+
+        return hit;
     }
 }
 
@@ -145,7 +374,6 @@ int main(int argc, char* argv[])
     WindowCallbacks::Install(window, callbackContext);
     glfwSetMouseButtonCallback(window, Movement::MouseButtonCallback);
     glfwSetCursorPosCallback(window, Movement::CursorPosCallback);
-    glfwSetScrollCallback(window, Movement::ScrollCallback);
 
     glfwMakeContextCurrent(window);
     gladLoadGLLoader(
@@ -173,6 +401,12 @@ int main(int argc, char* argv[])
         glslVersion);
 
     ShaderProgram::Reload(shaderProgram);
+    const InteractionMaskProgram interactionMaskProgram =
+        CreateInteractionMaskProgram();
+    const InteractionCompositeProgram interactionCompositeProgram =
+        CreateInteractionCompositeProgram();
+    GLuint interactionCompositeVertexArray = 0;
+    glGenVertexArrays(1, &interactionCompositeVertexArray);
     const GLuint textureImage0 = Scene::LoadTextureImage(
         ProjectPaths::Resolve("data/red_brick_diff_1k.jpg").c_str(),
         GL_CLAMP_TO_EDGE,
@@ -280,10 +514,30 @@ int main(int argc, char* argv[])
         previousFrameTime = currentFrameTime;
 
         NPC::Update(deltaTime);
-        Movement::UpdateCamera(window, deltaTime);
-        const glm::vec3 cameraPosition = Movement::GetCameraPosition();
-        PlayerHitbox::Update(cameraPosition);
-        const glm::vec3 cameraFront = Movement::GetCameraFront();
+        if (!callbackContext.securityCameraActive)
+        {
+            Movement::UpdateCamera(window, deltaTime);
+            PlayerHitbox::Update(Movement::GetCameraPosition());
+        }
+        const glm::vec3 cameraPosition =
+            callbackContext.securityCameraActive
+            ? CorridorCameraPosition
+            : Movement::GetCameraPosition();
+        const glm::vec3 cameraFront =
+            callbackContext.securityCameraActive
+            ? glm::normalize(
+                CorridorCameraWallEdgeTarget - CorridorCameraPosition)
+            : Movement::GetCameraFront();
+        const float interactionDistance =
+            callbackContext.securityCameraActive
+            ? 20.0f
+            : 2.5f * PlayerHitbox::Get().radii.y;
+        const Scene::InteractionHit interactionHit =
+            callbackContext.securityCameraActive
+            ? GetCameraViewInteractionHit(
+                cameraPosition, cameraFront, interactionDistance)
+            : Scene::GetInteractionHit(
+                cameraPosition, cameraFront, interactionDistance);
         int outputWidth = 0;
         int outputHeight = 0;
         glfwGetFramebufferSize(window, &outputWidth, &outputHeight);
@@ -297,22 +551,13 @@ int main(int argc, char* argv[])
                 WindowCallbacks::RenderMode::NoShadowsReducedResolution ||
             renderMode ==
                 WindowCallbacks::RenderMode::ShadowsReducedResolution;
-        const int renderWidth = reducedResolution
-            ? std::max(outputWidth / 2, 1)
-            : outputWidth;
-        const int renderHeight = reducedResolution
-            ? std::max(outputHeight / 2, 1)
-            : outputHeight;
+        const int renderWidth = std::max(
+            reducedResolution ? outputWidth / 2 : outputWidth, 1);
+        const int renderHeight = std::max(
+            reducedResolution ? outputHeight / 2 : outputHeight, 1);
 
-        if (reducedResolution)
-        {
-            ResizeRenderTarget(renderTarget, renderWidth, renderHeight);
-            glBindFramebuffer(GL_FRAMEBUFFER, renderTarget.framebuffer);
-        }
-        else
-        {
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        }
+        ResizeRenderTarget(renderTarget, renderWidth, renderHeight);
+        glBindFramebuffer(GL_FRAMEBUFFER, renderTarget.framebuffer);
         glViewport(0, 0, renderWidth, renderHeight);
 
         const float inverseGamma = 1.0f / 2.2f;
@@ -333,7 +578,8 @@ int main(int argc, char* argv[])
         const float nearPlane = -0.1f;
         const float farPlane = -100.0f;
         glm::mat4 projection;
-        if (Movement::UsesPerspectiveProjection())
+        if (callbackContext.securityCameraActive ||
+            Movement::UsesPerspectiveProjection())
         {
             const float fieldOfView = 3.141592f / 3.0f;
             projection = Matrix_Perspective(
@@ -387,7 +633,18 @@ int main(int argc, char* argv[])
 
         Scene::Render(view, uniforms, textureImage0);
         NPC::Draw();
-        if (reducedResolution)
+        if (!callbackContext.securityCameraActive)
+        {
+            RenderInteractionMask(
+                interactionHit,
+                renderTarget.maskFramebuffer,
+                interactionMaskProgram,
+                view,
+                projection,
+                renderWidth,
+                renderHeight);
+        }
+        if (outputWidth > 0 && outputHeight > 0)
         {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, renderTarget.framebuffer);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
@@ -401,13 +658,24 @@ int main(int argc, char* argv[])
                 outputWidth,
                 outputHeight,
                 GL_COLOR_BUFFER_BIT,
-                GL_LINEAR);
+                reducedResolution ? GL_LINEAR : GL_NEAREST);
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, outputWidth, outputHeight);
+        if (!callbackContext.securityCameraActive &&
+            interactionHit.target != Scene::InteractionTarget::None)
+        {
+            CompositeInteractionOutline(
+                interactionCompositeVertexArray,
+                renderTarget.maskTexture,
+                interactionCompositeProgram,
+                outputWidth,
+                outputHeight);
+        }
         DebugDisplay::ShowProjection(window);
         DebugDisplay::ShowFramesPerSecond(window);
-        if (outputWidth > 0 && outputHeight > 0)
+        if (!callbackContext.securityCameraActive &&
+            outputWidth > 0 && outputHeight > 0)
         {
             const float outlineHalfWidth = 4.0f / outputWidth;
             const float outlineHalfHeight = 4.0f / outputHeight;
@@ -439,9 +707,14 @@ int main(int argc, char* argv[])
     if (renderTarget.framebuffer != 0)
     {
         glDeleteFramebuffers(1, &renderTarget.framebuffer);
+        glDeleteFramebuffers(1, &renderTarget.maskFramebuffer);
         glDeleteTextures(1, &renderTarget.colorTexture);
+        glDeleteTextures(1, &renderTarget.maskTexture);
         glDeleteRenderbuffers(1, &renderTarget.depthBuffer);
     }
+    glDeleteProgram(interactionMaskProgram.id);
+    glDeleteProgram(interactionCompositeProgram.id);
+    glDeleteVertexArrays(1, &interactionCompositeVertexArray);
     glfwTerminate();
     return 0;
 }

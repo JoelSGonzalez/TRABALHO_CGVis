@@ -21,6 +21,8 @@ namespace WindowCallbacks
         ShaderProgram::Program* shaderProgram;
         RenderMode renderMode;
         bool shadowMapsDirty;
+        bool securityCameraActive;
+        bool testFeaturesEnabled;
 
         explicit Context(ShaderProgram::Program& program);
     };

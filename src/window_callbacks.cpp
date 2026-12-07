@@ -34,17 +34,43 @@ namespace WindowCallbacks
                 glfwGetWindowUserPointer(window));
             if (key == GLFW_KEY_SPACE && action == GLFW_PRESS)
                 Scene::ToggleFrontWindows();
+            if (key == GLFW_KEY_1 && action == GLFW_PRESS &&
+                context != nullptr)
+            {
+                context->testFeaturesEnabled =
+                    !context->testFeaturesEnabled;
+                std::fprintf(
+                    stdout,
+                    "Test features: %s\n",
+                    context->testFeaturesEnabled ? "enabled" : "disabled");
+                std::fflush(stdout);
+            }
             if (key == GLFW_KEY_F && action == GLFW_PRESS)
             {
-                const Scene::InteractionTarget target =
-                    Scene::InteractWithTarget(
-                        Movement::GetCameraPosition(),
-                        Movement::GetCameraFront(),
-                        2.0f * PlayerHitbox::Get().radii.y);
-                if (target == Scene::InteractionTarget::Door &&
-                    context != nullptr)
+                if (context != nullptr && context->securityCameraActive)
                 {
-                    context->shadowMapsDirty = true;
+                    context->securityCameraActive = false;
+                    Movement::SetMouseLookEnabled(true);
+                }
+                else
+                {
+                    const Scene::InteractionTarget target =
+                        Scene::InteractWithTarget(
+                            Movement::GetCameraPosition(),
+                            Movement::GetCameraFront(),
+                            2.5f * PlayerHitbox::Get().radii.y);
+                    if (target == Scene::InteractionTarget::ComputerScreen &&
+                        context != nullptr)
+                    {
+                        context->securityCameraActive = true;
+                        Movement::SetMouseLookEnabled(false);
+                    }
+                    else if (
+                        target == Scene::InteractionTarget::Door &&
+                        context != nullptr)
+                    {
+                        context->shadowMapsDirty = true;
+                    }
                 }
             }
 
@@ -110,7 +136,9 @@ namespace WindowCallbacks
         : screenRatio(1.0f),
           shaderProgram(&program),
           renderMode(RenderMode::ShadowsReducedResolution),
-          shadowMapsDirty(false)
+          shadowMapsDirty(false),
+          securityCameraActive(false),
+          testFeaturesEnabled(false)
     {
     }
 

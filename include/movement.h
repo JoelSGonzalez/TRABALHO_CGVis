@@ -26,10 +26,10 @@ namespace Movement
         const glm::vec3& a,
         const glm::vec3& b,
         const glm::vec3& c);
+    void SetMouseLookEnabled(bool enabled);
     void UpdateCamera(GLFWwindow* window, float deltaTime);
     void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
     void CursorPosCallback(GLFWwindow* window, double xpos, double ypos);
-    void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
     void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
 }
 

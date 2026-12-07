@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
 #include <vector>
 
 #include <GLFW/glfw3.h>
@@ -43,6 +42,7 @@ namespace
     glm::vec3 g_CameraPosition = STARTING_POINT;
     bool g_UsePerspectiveProjection = true;
     bool g_ShowInfoText = true;
+    bool g_MouseLookEnabled = true;
     bool g_RightMouseButtonPressed = false;
     bool g_MiddleMouseButtonPressed = false;
     double g_LastCursorPosX = 0.0;
@@ -273,6 +273,11 @@ namespace Movement
         g_CollisionTriangles.push_back({ a, b, c });
     }
 
+    void SetMouseLookEnabled(bool enabled)
+    {
+        g_MouseLookEnabled = enabled;
+    }
+
     void UpdateCamera(GLFWwindow* window, float deltaTime)
     {
         const glm::vec3 cameraFront = GetCameraFront();
@@ -348,6 +353,10 @@ namespace Movement
 
         const float dx = static_cast<float>(xpos - g_LastCursorPosX);
         const float dy = static_cast<float>(ypos - g_LastCursorPosY);
+        g_LastCursorPosX = xpos;
+        g_LastCursorPosY = ypos;
+        if (!g_MouseLookEnabled)
+            return;
 
         if (!g_RightMouseButtonPressed && !g_MiddleMouseButtonPressed)
         {
@@ -369,23 +378,6 @@ namespace Movement
         {
             g_TorsoPositionX += 0.01f * dx;
             g_TorsoPositionY -= 0.01f * dy;
-        }
-
-        g_LastCursorPosX = xpos;
-        g_LastCursorPosY = ypos;
-    }
-
-    void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
-    {
-        if (g_UsePerspectiveProjection)
-        {
-            MoveCamera(GetCameraFront() * (0.1f * static_cast<float>(yoffset)));
-        }
-        else
-        {
-            g_CameraDistance -= 0.1f * static_cast<float>(yoffset);
-            g_CameraDistance = std::max(
-                std::numeric_limits<float>::epsilon(), g_CameraDistance);
         }
     }
 

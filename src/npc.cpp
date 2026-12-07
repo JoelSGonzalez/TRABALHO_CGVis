@@ -2,6 +2,7 @@
 
 #include "npc_path.h"
 #include "player_hitbox.h"
+#include "scene.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,6 +19,9 @@ namespace
     constexpr bool NPC_SPHERES_ENABLED = true;
     constexpr float NPC_SPHERE_SPEED = 2.25f;
     constexpr float NPC_SPHERE_WAIT_SECONDS = 3.0f;
+    constexpr float NPC_DOOR_APPROACH_CLEARANCE = 0.3f;
+    constexpr float NPC_DOOR_TURNAROUND_WAIT_SECONDS = 0.4f;
+    constexpr float NPC_DOOR_OPEN_WAIT_SECONDS = 0.5f;
     constexpr int NPC_SPHERE_STACKS = 14;
     constexpr int NPC_SPHERE_SLICES = 20;
 
@@ -36,6 +40,8 @@ namespace
         float distanceAlongRoute;
         float waitRemaining;
         glm::vec3 position;
+        bool turnedBackAtClosedDoor;
+        bool doorExitInProgress;
     };
 
     struct PathDrawRange
@@ -59,13 +65,20 @@ namespace
     std::vector<glm::vec3> g_RoutePoints[2];
     std::vector<float> g_RouteCumulativeDistances[2];
     float g_RouteLengths[2] = {};
+    float g_RouteDoorOutsideDistances[2] = {};
+    float g_RouteDoorEntryDistances[2] = {};
+    float g_RouteDoorInsideDistances[2] = {};
+    bool g_RouteHasDoorCrossing[2] = {};
+    Scene::Bounds g_EntryDoorBounds = {};
     std::mt19937 g_RandomEngine;
     SphereAnimation g_Sphere = {
         SphereState::Unloaded,
         0,
         0.0f,
         0.0f,
-        glm::vec3(0.0f)
+        glm::vec3(0.0f),
+        false,
+        false
     };
 
     void AppendVertex(
@@ -126,6 +139,106 @@ namespace
         g_RouteLengths[routeIndex] = cumulative.back();
     }
 
+    bool IntersectsDoorBounds(
+        const glm::vec3& position,
+        const glm::vec3& radii)
+    {
+        const glm::vec3 center =
+            position + glm::vec3(0.0f, radii.y, 0.0f);
+        const Scene::Bounds npcBounds = { center - radii, center + radii };
+        return Scene::DoBoundsIntersect(npcBounds, g_EntryDoorBounds);
+    }
+
+    float FindDoorApproachDistance(
+        size_t routeIndex,
+        float& entryDistance,
+        float& insideDistance,
+        bool& foundDoorCrossing)
+    {
+        foundDoorCrossing = false;
+        const std::vector<glm::vec3>& points = g_RoutePoints[routeIndex];
+        const std::vector<float>& cumulative =
+            g_RouteCumulativeDistances[routeIndex];
+        const glm::vec3 radii = PlayerHitbox::Get().radii;
+
+        size_t firstIntersection = points.size();
+        size_t lastIntersection = points.size();
+        for (size_t pointIndex = 0; pointIndex < points.size(); ++pointIndex)
+        {
+            if (IntersectsDoorBounds(points[pointIndex], radii))
+            {
+                if (!foundDoorCrossing)
+                    firstIntersection = pointIndex;
+                lastIntersection = pointIndex;
+                foundDoorCrossing = true;
+            }
+        }
+
+        if (!foundDoorCrossing)
+        {
+            entryDistance = g_RouteLengths[routeIndex];
+            insideDistance = g_RouteLengths[routeIndex];
+            return g_RouteLengths[routeIndex];
+        }
+
+        float outsideDistance = 0.0f;
+        if (firstIntersection > 0)
+        {
+            float outside = 0.0f;
+            float inside = 1.0f;
+            const glm::vec3& previous = points[firstIntersection - 1];
+            const glm::vec3& current = points[firstIntersection];
+            for (int iteration = 0; iteration < 16; ++iteration)
+            {
+                const float midpoint = (outside + inside) * 0.5f;
+                const glm::vec3 position =
+                    previous + (current - previous) * midpoint;
+                if (IntersectsDoorBounds(position, radii))
+                    inside = midpoint;
+                else
+                    outside = midpoint;
+            }
+
+            const float segmentLength =
+                cumulative[firstIntersection] -
+                cumulative[firstIntersection - 1];
+            outsideDistance = cumulative[firstIntersection - 1] +
+                outside * segmentLength;
+        }
+        entryDistance = outsideDistance;
+
+        float doorExitDistance = g_RouteLengths[routeIndex];
+        if (lastIntersection + 1 < points.size())
+        {
+            float inside = 0.0f;
+            float outside = 1.0f;
+            const glm::vec3& previous = points[lastIntersection];
+            const glm::vec3& current = points[lastIntersection + 1];
+            for (int iteration = 0; iteration < 16; ++iteration)
+            {
+                const float midpoint = (inside + outside) * 0.5f;
+                const glm::vec3 position =
+                    previous + (current - previous) * midpoint;
+                if (IntersectsDoorBounds(position, radii))
+                    inside = midpoint;
+                else
+                    outside = midpoint;
+            }
+
+            const float segmentLength =
+                cumulative[lastIntersection + 1] -
+                cumulative[lastIntersection];
+            doorExitDistance = cumulative[lastIntersection] +
+                outside * segmentLength;
+        }
+
+        insideDistance = std::min(
+            doorExitDistance + NPC_DOOR_APPROACH_CLEARANCE,
+            g_RouteLengths[routeIndex]);
+        return std::max(
+            outsideDistance - NPC_DOOR_APPROACH_CLEARANCE, 0.0f);
+    }
+
     void UploadVertices(
         const std::vector<float>& vertices,
         GLuint& vertexArray,
@@ -180,6 +293,17 @@ namespace
             1,
             vertices);
 
+        g_EntryDoorBounds = Scene::GetEntryDoorClosedBounds();
+        for (size_t routeIndex = 0; routeIndex < 2; ++routeIndex)
+        {
+            g_RouteDoorOutsideDistances[routeIndex] =
+                FindDoorApproachDistance(
+                    routeIndex,
+                    g_RouteDoorEntryDistances[routeIndex],
+                    g_RouteDoorInsideDistances[routeIndex],
+                    g_RouteHasDoorCrossing[routeIndex]);
+        }
+
         if (g_PathVertexArray != 0)
             glDeleteVertexArrays(1, &g_PathVertexArray);
         if (g_PathVertexBuffer != 0)
@@ -228,6 +352,8 @@ namespace
         g_Sphere.distanceAlongRoute = 0.0f;
         g_Sphere.waitRemaining = 0.0f;
         g_Sphere.position = GetRoutePosition(g_Sphere.routeIndex, 0.0f);
+        g_Sphere.turnedBackAtClosedDoor = false;
+        g_Sphere.doorExitInProgress = false;
         g_Sphere.state = SphereState::Outbound;
     }
 
@@ -239,11 +365,45 @@ namespace
             return;
         }
 
+        const float outsideDoorDistance =
+            g_RouteDoorOutsideDistances[g_Sphere.routeIndex];
+        const float insideDoorDistance =
+            g_RouteDoorInsideDistances[g_Sphere.routeIndex];
         if (g_Sphere.state == SphereState::Outbound)
         {
-            g_Sphere.distanceAlongRoute += NPC_SPHERE_SPEED * deltaTime;
+            const float nextDistance =
+                g_Sphere.distanceAlongRoute +
+                NPC_SPHERE_SPEED * deltaTime;
+            const glm::vec3 nextPosition =
+                GetRoutePosition(g_Sphere.routeIndex, nextDistance);
+            const bool closedDoorBlocksNextPosition =
+                g_RouteHasDoorCrossing[g_Sphere.routeIndex] &&
+                IntersectsDoorBounds(
+                    nextPosition, PlayerHitbox::Get().radii);
+            if (g_RouteHasDoorCrossing[g_Sphere.routeIndex] &&
+                !Scene::IsEntryDoorOpen() &&
+                ((g_Sphere.distanceAlongRoute <= outsideDoorDistance &&
+                  nextDistance >= outsideDoorDistance) ||
+                 closedDoorBlocksNextPosition))
+            {
+                g_Sphere.distanceAlongRoute =
+                    g_Sphere.distanceAlongRoute <= outsideDoorDistance
+                    ? outsideDoorDistance
+                    : g_Sphere.distanceAlongRoute;
+                g_Sphere.turnedBackAtClosedDoor = true;
+                g_Sphere.doorExitInProgress = false;
+                g_Sphere.waitRemaining =
+                    NPC_DOOR_TURNAROUND_WAIT_SECONDS;
+                g_Sphere.state = SphereState::Waiting;
+            }
+            else
+            {
+                g_Sphere.distanceAlongRoute = nextDistance;
+            }
+
             if (g_Sphere.distanceAlongRoute >=
-                g_RouteLengths[g_Sphere.routeIndex])
+                    g_RouteLengths[g_Sphere.routeIndex] &&
+                g_Sphere.state == SphereState::Outbound)
             {
                 g_Sphere.distanceAlongRoute =
                     g_RouteLengths[g_Sphere.routeIndex];
@@ -259,11 +419,44 @@ namespace
         }
         else if (g_Sphere.state == SphereState::Returning)
         {
-            g_Sphere.distanceAlongRoute -= NPC_SPHERE_SPEED * deltaTime;
-            if (g_Sphere.distanceAlongRoute <= 0.0f)
+            const float nextDistance =
+                g_Sphere.distanceAlongRoute -
+                NPC_SPHERE_SPEED * deltaTime;
+            const bool beginningDoorExit =
+                !g_Sphere.turnedBackAtClosedDoor &&
+                !g_Sphere.doorExitInProgress &&
+                g_RouteHasDoorCrossing[g_Sphere.routeIndex] &&
+                g_Sphere.distanceAlongRoute > insideDoorDistance &&
+                nextDistance <= insideDoorDistance;
+            const bool waitingInsideClosedDoor =
+                g_Sphere.doorExitInProgress &&
+                !Scene::IsEntryDoorOpen() &&
+                g_Sphere.distanceAlongRoute >=
+                    g_RouteDoorEntryDistances[g_Sphere.routeIndex];
+            if (beginningDoorExit && !Scene::IsEntryDoorOpen())
             {
-                g_Sphere.state = SphereState::Unloaded;
-                return;
+                g_Sphere.distanceAlongRoute = insideDoorDistance;
+                Scene::ToggleEntryDoor();
+                g_Sphere.doorExitInProgress = true;
+                g_Sphere.waitRemaining = NPC_DOOR_OPEN_WAIT_SECONDS;
+                g_Sphere.state = SphereState::Waiting;
+            }
+            else if (!waitingInsideClosedDoor)
+            {
+                g_Sphere.distanceAlongRoute = nextDistance;
+                if (beginningDoorExit)
+                    g_Sphere.doorExitInProgress = true;
+                if (g_Sphere.doorExitInProgress &&
+                    g_Sphere.distanceAlongRoute <
+                        g_RouteDoorEntryDistances[g_Sphere.routeIndex])
+                {
+                    g_Sphere.doorExitInProgress = false;
+                }
+                if (g_Sphere.distanceAlongRoute <= 0.0f)
+                {
+                    g_Sphere.state = SphereState::Unloaded;
+                    return;
+                }
             }
         }
 
