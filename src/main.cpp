@@ -1201,6 +1201,7 @@ void BuildTrianglesAndAddToVirtualScene(
             {
                 assert(model->shapes[shape].mesh.num_face_vertices[triangle] == 3);
 
+                glm::vec3 triangleVertices[3];
                 for (size_t vertex = 0; vertex < 3; ++vertex)
                 {
                     tinyobj::index_t idx = model->shapes[shape].mesh.indices[3*triangle + vertex];
@@ -1209,6 +1210,7 @@ void BuildTrianglesAndAddToVirtualScene(
                     const float vx = model->attrib.vertices[3*idx.vertex_index + 0];
                     const float vy = model->attrib.vertices[3*idx.vertex_index + 1];
                     const float vz = model->attrib.vertices[3*idx.vertex_index + 2];
+                    triangleVertices[vertex] = glm::vec3(vx, vy, vz);
                     model_coefficients.push_back(vx);
                     model_coefficients.push_back(vy);
                     model_coefficients.push_back(vz);
@@ -1240,6 +1242,11 @@ void BuildTrianglesAndAddToVirtualScene(
                         texture_coefficients.push_back(v);
                     }
                 }
+                Movement::RegisterCollisionTriangle(
+                    model->shapes[shape].name,
+                    triangleVertices[0],
+                    triangleVertices[1],
+                    triangleVertices[2]);
             }
 
             if (indices.size() == first_index)
@@ -1253,6 +1260,8 @@ void BuildTrianglesAndAddToVirtualScene(
             theobject.vertex_array_object_id = vertex_array_object_id;
             theobject.bbox_min = bbox_min;
             theobject.bbox_max = bbox_max;
+            Movement::RegisterCollisionBounds(
+                theobject.name, bbox_min, bbox_max);
             theobject.texture_id = materialId >= 0 &&
                 static_cast<size_t>(materialId) < materialTextures.size()
                 ? materialTextures[materialId]

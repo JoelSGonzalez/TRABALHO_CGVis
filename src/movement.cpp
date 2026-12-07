@@ -1,8 +1,10 @@
 #include "movement.h"
+#include "player_hitbox.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 #include <GLFW/glfw3.h>
 #include <glm/gtc/matrix_transform.hpp>
@@ -11,6 +13,19 @@ void Correcao_KeyCallback(int key, int action, int mods);
 
 namespace
 {
+    struct CollisionBounds
+    {
+        glm::vec3 minimum;
+        glm::vec3 maximum;
+    };
+
+    struct CollisionTriangle
+    {
+        glm::vec3 a;
+        glm::vec3 b;
+        glm::vec3 c;
+    };
+
     const glm::vec3 STARTING_POINT(6.372f, 1.480f, -3.129f);
 
     float g_AngleX = 0.0f;
@@ -31,6 +46,141 @@ namespace
     double g_LastCursorPosX = 0.0;
     double g_LastCursorPosY = 0.0;
     bool g_CursorPositionInitialized = false;
+    std::vector<CollisionBounds> g_CollisionBounds;
+    std::vector<CollisionTriangle> g_CollisionTriangles;
+    glm::vec3 g_PlayerRadii(0.0f);
+    glm::vec3 g_PlayerCenterOffset(0.0f);
+
+    glm::vec3 ClosestPointOnTriangle(
+        const glm::vec3& point,
+        const glm::vec3& a,
+        const glm::vec3& b,
+        const glm::vec3& c)
+    {
+        const glm::vec3 ab = b - a;
+        const glm::vec3 ac = c - a;
+        const glm::vec3 ap = point - a;
+        const float d1 = glm::dot(ab, ap);
+        const float d2 = glm::dot(ac, ap);
+        if (d1 <= 0.0f && d2 <= 0.0f)
+            return a;
+
+        const glm::vec3 bp = point - b;
+        const float d3 = glm::dot(ab, bp);
+        const float d4 = glm::dot(ac, bp);
+        if (d3 >= 0.0f && d4 <= d3)
+            return b;
+
+        const float vc = d1 * d4 - d3 * d2;
+        if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f)
+            return a + (d1 / (d1 - d3)) * ab;
+
+        const glm::vec3 cp = point - c;
+        const float d5 = glm::dot(ab, cp);
+        const float d6 = glm::dot(ac, cp);
+        if (d6 >= 0.0f && d5 <= d6)
+            return c;
+
+        const float vb = d5 * d2 - d1 * d6;
+        if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f)
+            return a + (d2 / (d2 - d6)) * ac;
+
+        const float va = d3 * d6 - d5 * d4;
+        if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f)
+            return b + ((d4 - d3) / ((d4 - d3) + (d5 - d6))) * (c - b);
+
+        const float inverseSum = 1.0f / (va + vb + vc);
+        return a + (vb * inverseSum) * ab + (vc * inverseSum) * ac;
+    }
+
+    bool IsPlayerColliding(const glm::vec3& cameraPosition)
+    {
+        const glm::vec3 center = cameraPosition + g_PlayerCenterOffset;
+        for (const CollisionBounds& bounds : g_CollisionBounds)
+        {
+            const glm::vec3 closest(
+                center.x < bounds.minimum.x ? bounds.minimum.x :
+                    (center.x > bounds.maximum.x ? bounds.maximum.x : center.x),
+                center.y < bounds.minimum.y ? bounds.minimum.y :
+                    (center.y > bounds.maximum.y ? bounds.maximum.y : center.y),
+                center.z < bounds.minimum.z ? bounds.minimum.z :
+                    (center.z > bounds.maximum.z ? bounds.maximum.z : center.z));
+            const glm::vec3 normalizedDistance =
+                (center - closest) / g_PlayerRadii;
+            if (glm::dot(normalizedDistance, normalizedDistance) <= 1.0f)
+                return true;
+        }
+
+        for (const CollisionTriangle& triangle : g_CollisionTriangles)
+        {
+            const glm::vec3 a = (triangle.a - center) / g_PlayerRadii;
+            const glm::vec3 b = (triangle.b - center) / g_PlayerRadii;
+            const glm::vec3 c = (triangle.c - center) / g_PlayerRadii;
+            const glm::vec3 closest = ClosestPointOnTriangle(glm::vec3(0.0f), a, b, c);
+            if (glm::dot(closest, closest) <= 1.0f)
+                return true;
+        }
+        return false;
+    }
+
+    bool TryMoveCamera(const glm::vec3& displacement, float& clearFraction)
+    {
+        const float stepSize = 0.5f * std::min(
+            g_PlayerRadii.x,
+            std::min(g_PlayerRadii.y, g_PlayerRadii.z));
+        const int stepCount = std::max(
+            1,
+            static_cast<int>(std::ceil(glm::length(displacement) / stepSize)));
+        float lastClearFraction = 0.0f;
+
+        for (int step = 1; step <= stepCount; ++step)
+        {
+            const float fraction = static_cast<float>(step) / stepCount;
+            const glm::vec3 candidate =
+                g_CameraPosition + displacement * fraction;
+            if (!IsPlayerColliding(candidate))
+            {
+                lastClearFraction = fraction;
+                continue;
+            }
+
+            float blockedFraction = fraction;
+            for (int iteration = 0; iteration < 20; ++iteration)
+            {
+                const float midpoint =
+                    (lastClearFraction + blockedFraction) * 0.5f;
+                const glm::vec3 midpointPosition =
+                    g_CameraPosition + displacement * midpoint;
+                if (IsPlayerColliding(midpointPosition))
+                    blockedFraction = midpoint;
+                else
+                    lastClearFraction = midpoint;
+            }
+            g_CameraPosition += displacement * lastClearFraction;
+            clearFraction = lastClearFraction;
+            return false;
+        }
+
+        g_CameraPosition += displacement;
+        clearFraction = 1.0f;
+        return true;
+    }
+
+    void MoveCamera(const glm::vec3& displacement)
+    {
+        const PlayerHitbox::EllipsoidShape& playerHitbox = PlayerHitbox::Get();
+        g_PlayerRadii = playerHitbox.radii;
+        g_PlayerCenterOffset = playerHitbox.center - g_CameraPosition;
+
+        float clearFraction;
+        if (TryMoveCamera(displacement, clearFraction))
+            return;
+
+        const glm::vec3 remaining = displacement * (1.0f - clearFraction);
+        TryMoveCamera(glm::vec3(remaining.x, 0.0f, 0.0f), clearFraction);
+        TryMoveCamera(glm::vec3(0.0f, 0.0f, remaining.z), clearFraction);
+        TryMoveCamera(glm::vec3(0.0f, remaining.y, 0.0f), clearFraction);
+    }
 }
 
 namespace Movement
@@ -71,6 +221,31 @@ namespace Movement
         z = g_AngleZ;
     }
 
+    void RegisterCollisionBounds(
+        const std::string& objectName,
+        const glm::vec3& minimum,
+        const glm::vec3& maximum)
+    {
+        if (objectName == "the_construction" ||
+            objectName.compare(0, 4, "NPC_") == 0)
+            return;
+
+        g_CollisionBounds.push_back({ minimum, maximum });
+    }
+
+    void RegisterCollisionTriangle(
+        const std::string& objectName,
+        const glm::vec3& a,
+        const glm::vec3& b,
+        const glm::vec3& c)
+    {
+        if (objectName != "the_construction" ||
+            glm::length(glm::cross(b - a, c - a)) <= 1e-8f)
+            return;
+
+        g_CollisionTriangles.push_back({ a, b, c });
+    }
+
     void UpdateCamera(GLFWwindow* window, float deltaTime)
     {
         const glm::vec3 cameraFront = GetCameraFront();
@@ -96,7 +271,11 @@ namespace Movement
             movement -= worldUp;
 
         if (glm::length(movement) > 0.0f)
-            g_CameraPosition += glm::normalize(movement) * movementSpeed * deltaTime;
+        {
+            const glm::vec3 displacement =
+                glm::normalize(movement) * movementSpeed * deltaTime;
+            MoveCamera(displacement);
+        }
     }
 
     void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
@@ -173,7 +352,7 @@ namespace Movement
     {
         if (g_UsePerspectiveProjection)
         {
-            g_CameraPosition += GetCameraFront() * (0.1f * static_cast<float>(yoffset));
+            MoveCamera(GetCameraFront() * (0.1f * static_cast<float>(yoffset)));
         }
         else
         {
