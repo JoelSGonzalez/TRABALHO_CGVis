@@ -62,6 +62,7 @@ std::string ProjectPath(const std::string& relativePath)
 
 #include "movement.h"
 #include "player_hitbox.h"
+#include "npc_path.h"
 // Estrutura que representa um modelo geométrico carregado a partir de um
 // arquivo ".obj". Veja https://en.wikipedia.org/wiki/Wavefront_.obj_file .
 struct ObjModel
@@ -262,6 +263,19 @@ constexpr float g_FogStartOffset = 0.0f;
 constexpr float g_FogEndDistance = 3.1f;
 constexpr float g_FogDensity = 1.2f;
 const glm::vec3 g_FogColor(0.001f, 0.0009f, 0.0012f);
+constexpr int g_NpcPathSegments = 100;
+bool g_NpcPathsVisible = false;
+GLuint g_NpcPathVertexArray = 0;
+GLuint g_NpcPathVertexBuffer = 0;
+
+struct NpcPathDrawRange
+{
+    GLint firstVertex;
+    GLsizei vertexCount;
+    GLint colorIndex;
+};
+
+std::vector<NpcPathDrawRange> g_NpcPathDrawRanges;
 
 constexpr int SPHERE = 0;
 constexpr int TEXTURED = 5;
@@ -383,32 +397,130 @@ void DrawObjectsFromTheScene(
     DrawVirtualObject(objectName.c_str());
 }
 
-void DrawPlayerHitbox()
+glm::vec3 GetSceneObjectCenter(const std::string& objectName)
 {
-    if (!PlayerHitbox::IsVisible())
+    const auto object = g_VirtualScene.find(objectName);
+    if (object == g_VirtualScene.end())
+        throw std::runtime_error("Cannot find NPC path marker: " + objectName);
+
+    return (object->second.bbox_min + object->second.bbox_max) * 0.5f;
+}
+
+void AppendNpcPathVertex(std::vector<float>& vertices, const glm::vec3& position)
+{
+    vertices.push_back(position.x);
+    vertices.push_back(position.y);
+    vertices.push_back(position.z);
+    vertices.push_back(1.0f);
+    vertices.push_back(0.0f);
+    vertices.push_back(1.0f);
+    vertices.push_back(0.0f);
+    vertices.push_back(0.0f);
+    vertices.push_back(0.0f);
+    vertices.push_back(0.0f);
+}
+
+void InitializeNpcPathVisualization()
+{
+    const glm::vec3 endpoint = GetSceneObjectCenter("NPC_endpoint");
+    std::vector<float> vertices;
+    const auto appendPath = [&vertices](
+        const std::vector<NPCPath::CubicBezier>& curves,
+        GLint colorIndex)
+    {
+        const GLint firstVertex = static_cast<GLint>(vertices.size() / 10);
+        for (size_t curveIndex = 0; curveIndex < curves.size(); ++curveIndex)
+        {
+            const int firstSegment = curveIndex == 0 ? 0 : 1;
+            for (int segment = firstSegment;
+                 segment <= g_NpcPathSegments;
+                 ++segment)
+            {
+                const float t =
+                    static_cast<float>(segment) / g_NpcPathSegments;
+                AppendNpcPathVertex(vertices, curves[curveIndex].Evaluate(t));
+            }
+        }
+        g_NpcPathDrawRanges.push_back(NpcPathDrawRange{
+            firstVertex,
+            static_cast<GLsizei>(vertices.size() / 10) - firstVertex,
+            colorIndex
+        });
+    };
+
+    const std::vector<NPCPath::CubicBezier> yardPath =
+        NPCPath::CreateYardToEndpointPath(
+            GetSceneObjectCenter("NPC_starting_point_yard"),
+            endpoint);
+    appendPath(yardPath, 0);
+    const std::vector<NPCPath::CubicBezier> corridorPath =
+        NPCPath::CreateCorridorToEndpointPath(
+            GetSceneObjectCenter("NPC_starting_point_corridor"),
+            endpoint);
+    appendPath(corridorPath, 1);
+
+    glGenVertexArrays(1, &g_NpcPathVertexArray);
+    glGenBuffers(1, &g_NpcPathVertexBuffer);
+    glBindVertexArray(g_NpcPathVertexArray);
+    glBindBuffer(GL_ARRAY_BUFFER, g_NpcPathVertexBuffer);
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        static_cast<GLsizeiptr>(vertices.size() * sizeof(float)),
+        vertices.data(),
+        GL_STATIC_DRAW);
+
+    const GLsizei stride = 10 * sizeof(float);
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, stride, nullptr);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(
+        1, 4, GL_FLOAT, GL_FALSE, stride,
+        reinterpret_cast<void*>(4 * sizeof(float)));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(
+        2, 2, GL_FLOAT, GL_FALSE, stride,
+        reinterpret_cast<void*>(8 * sizeof(float)));
+    glEnableVertexAttribArray(2);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+void DrawNpcPaths()
+{
+    if (!g_NpcPathsVisible)
         return;
 
-    const PlayerHitbox::EllipsoidShape& shape = PlayerHitbox::Get();
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
     glUniform1i(g_object_id_uniform, MATERIAL_COLOR);
-    glUniform3f(g_material_color_uniform, 0.1f, 0.9f, 0.25f);
     glUniform3f(g_material_specular_uniform, 0.0f, 0.0f, 0.0f);
     glUniform1f(g_shininess_uniform, 1.0f);
-    glUniform1f(g_opacity_uniform, 0.45f);
+    glUniform1f(g_opacity_uniform, 1.0f);
     glUniform4f(g_bbox_min_uniform, -1.0f, -1.0f, -1.0f, 1.0f);
     glUniform4f(g_bbox_max_uniform, 1.0f, 1.0f, 1.0f, 1.0f);
-    glBindVertexArray(PlayerHitbox::GetVertexArray());
-    const glm::mat4 model =
-        Matrix_Translate(shape.center.x, shape.center.y, shape.center.z) *
-        Matrix_Scale(shape.radii.x, shape.radii.y, shape.radii.z);
+    glUniform1i(g_has_emissive_texture_uniform, 0);
+    glUniform1i(g_shadow_receiver_uniform, 0);
+    glUniform1f(g_fog_density_uniform, 0.0f);
+    const glm::mat4 model = Matrix_Identity();
     glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
-    glDrawArrays(GL_TRIANGLES, 0, PlayerHitbox::GetVertexCount());
 
+    glBindVertexArray(g_NpcPathVertexArray);
+    const glm::vec3 colors[] = {
+        glm::vec3(1.0f, 0.2f, 0.1f),
+        glm::vec3(0.05f, 0.8f, 1.0f)
+    };
+    for (const NpcPathDrawRange& range : g_NpcPathDrawRanges)
+    {
+        const glm::vec3& color = colors[range.colorIndex];
+        glUniform3f(
+            g_material_color_uniform,
+            color.r,
+            color.g,
+            color.b);
+        glDrawArrays(
+            GL_LINE_STRIP,
+            range.firstVertex,
+            range.vertexCount);
+    }
     glBindVertexArray(0);
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
+    glUniform1f(g_fog_density_uniform, g_FogDensity);
 }
 
 void InitializePointShadowMap()
@@ -697,7 +809,7 @@ int main(int argc, char* argv[])
         fprintf(stderr, "ERROR: glfwCreateWindow() failed.\n");
         std::exit(EXIT_FAILURE);
     }
-    glfwSetCursorPos(window, windowWidth / 2.0, windowHeight / 2.0);
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
 
     // Definimos a função de callback que será chamada sempre que o usuário
     // pressionar alguma tecla do teclado ...
@@ -715,7 +827,6 @@ int main(int argc, char* argv[])
     // Carregamento de todas funções definidas por OpenGL 3.3, utilizando a
     // biblioteca GLAD.
     gladLoadGLLoader((GLADloadproc) glfwGetProcAddress);
-    PlayerHitbox::Initialize();
     PlayerHitbox::Update(Movement::GetCameraPosition());
 
     // Definimos a função de callback que será chamada sempre que a janela for
@@ -773,6 +884,7 @@ int main(int argc, char* argv[])
             loadMaterialTexture(material.emissive_texname)});
     }
     BuildTrianglesAndAddToVirtualScene(&architecturemodel, architectureMaterialTextures);
+    InitializeNpcPathVisualization();
     const char* gasLightObjectNames[g_PointLightCount] = {
         "GasstationLight_LOW",
         "GasstationLight_LOW.001"
@@ -988,7 +1100,7 @@ int main(int argc, char* argv[])
             glDisable(GL_BLEND);
         }
 
-        DrawPlayerHitbox();
+        DrawNpcPaths();
 
         // Imprimimos na tela os ângulos de Euler que controlam a rotação do
         // terceiro cubo.
@@ -1716,7 +1828,7 @@ void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     Movement::KeyCallback(window, key, scancode, action, mods);
 
     if (key == GLFW_KEY_B && action == GLFW_PRESS)
-        PlayerHitbox::ToggleVisibility();
+        g_NpcPathsVisible = !g_NpcPathsVisible;
 
     // Se o usuário apertar a tecla R, recarregamos os shaders dos arquivos "shader_fragment.glsl" e "shader_vertex.glsl".
     if (key == GLFW_KEY_R && action == GLFW_PRESS)

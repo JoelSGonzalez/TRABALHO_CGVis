@@ -26,3 +26,10 @@ load the UV mapping inside the object so the texture stops to seem stretched.
 - the walls arent coliding. also instead of not moving at all, adjust movement to valid spot
 - keep the main mostly untouched and clean, leting the movement file handle most of it
 - fix main
+- hide and lock cursor to the game window so that you can move it freely
+- move the camera freely
+- in a new file, define a cubic bezier curve from the location of "NPC_starting_poit_yard" to "NPC_endpoint" that goes through the door
+- add a new curve from the other starting point to the endpoint, the visibility command b should now let me see the resulting curve instead of the player hitbox
+- correct the corridor curve to go through the "door" the building entry
+- the new path goes through the wall to the door instead of looping around, if necessary chain curves to make cohesive path
+- the paths have weird turns simplify to mostly straight-ish lines

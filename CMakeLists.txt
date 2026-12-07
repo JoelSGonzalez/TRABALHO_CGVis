@@ -14,6 +14,7 @@ set(SOURCES
   src/main.cpp
   src/correcao.cpp
   src/movement.cpp
+  src/npc_path.cpp
   src/player_hitbox.cpp
   src/textrendering.cpp
   src/tiny_obj_loader.cpp
