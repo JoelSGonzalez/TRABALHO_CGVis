@@ -35,6 +35,14 @@ uniform vec3 default_light_color;
 uniform vec3 point_light_position;
 uniform vec3 point_light_color;
 uniform float point_light_intensity;
+uniform samplerCube point_shadow_map;
+uniform float point_light_far_plane;
+uniform float fog_cement_start_z;
+uniform float fog_yard_boundary_x;
+uniform float fog_start_offset;
+uniform float fog_end_distance;
+uniform float fog_density;
+uniform vec3 fog_color;
 
 // Parâmetros da axis-aligned bounding box (AABB) do modelo
 uniform vec4 bbox_min;
@@ -51,6 +59,39 @@ out vec4 color;
 // Constantes
 #define M_PI   3.14159265358979323846
 #define M_PI_2 1.57079632679489661923
+
+float PointLightShadow(vec3 fragmentPosition, vec3 surfaceNormal)
+{
+    vec3 fragmentToLight = fragmentPosition - point_light_position;
+    float currentDepth = length(fragmentToLight);
+    if (currentDepth >= point_light_far_plane)
+        return 0.0;
+
+    vec3 lightDirection = normalize(-fragmentToLight);
+    float bias = max(0.005 * (1.0 - dot(surfaceNormal, lightDirection)), 0.001);
+    const vec3 sampleOffsets[20] = vec3[](
+        vec3( 1.0,  1.0,  1.0), vec3( 1.0, -1.0,  1.0),
+        vec3(-1.0, -1.0,  1.0), vec3(-1.0,  1.0,  1.0),
+        vec3( 1.0,  1.0, -1.0), vec3( 1.0, -1.0, -1.0),
+        vec3(-1.0, -1.0, -1.0), vec3(-1.0,  1.0, -1.0),
+        vec3( 1.0,  1.0,  0.0), vec3( 1.0, -1.0,  0.0),
+        vec3(-1.0, -1.0,  0.0), vec3(-1.0,  1.0,  0.0),
+        vec3( 1.0,  0.0,  1.0), vec3(-1.0,  0.0,  1.0),
+        vec3( 1.0,  0.0, -1.0), vec3(-1.0,  0.0, -1.0),
+        vec3( 0.0,  1.0,  1.0), vec3( 0.0, -1.0,  1.0),
+        vec3( 0.0, -1.0, -1.0), vec3( 0.0,  1.0, -1.0));
+
+    float shadow = 0.0;
+    float diskRadius = (1.0 + currentDepth / point_light_far_plane) / 25.0;
+    for (int i = 0; i < 20; ++i)
+    {
+        float closestDepth =
+            texture(point_shadow_map, fragmentToLight + sampleOffsets[i] * diskRadius).r *
+            point_light_far_plane;
+        shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
+    }
+    return shadow / 20.0;
+}
 
 void main()
 {
@@ -175,10 +216,19 @@ void main()
     vec3 ambient = Kd0 * 0.025;
     vec3 defaultLighting = default_light_color *
         (Kd0 * defaultDiffuse + material_specular * defaultSpecular);
+    float pointVisibility = 1.0 - PointLightShadow(p.xyz, n);
     vec3 pointLighting = point_light_color * point_light_intensity * attenuation *
+        pointVisibility *
         (Kd0 * pointDiffuse + material_specular * pointSpecular);
 
     color.rgb = ambient + defaultLighting + pointLighting;
+    float fogDistance = max(
+        fog_cement_start_z - p.z,
+        p.x - fog_yard_boundary_x);
+    fogDistance -= max(fog_start_offset, 0.0);
+    fogDistance = clamp(fogDistance, 0.0, fog_end_distance);
+    float fogAmount = 1.0 - exp(-fog_density * fogDistance);
+    color.rgb = mix(color.rgb, fog_color, fogAmount);
 
     color.a = opacity;
 
