@@ -1,3 +1,0 @@
-C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/TRABALHO_CGVis/build-mingw/CMakeFiles/main.dir
-C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/TRABALHO_CGVis/build-mingw/CMakeFiles/edit_cache.dir
-C:/Users/Nickolas/Desktop/motivo do meu desespeto/cgvis/TRABALHO_CGVis/build-mingw/CMakeFiles/rebuild_cache.dir
