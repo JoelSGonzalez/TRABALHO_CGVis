@@ -32,7 +32,8 @@ uniform float material_shininess;
 uniform float opacity;
 uniform vec3 default_light_direction;
 uniform vec3 default_light_color;
-uniform vec3 point_light_position;
+#define POINT_LIGHT_COUNT 2
+uniform vec3 point_light_positions[POINT_LIGHT_COUNT];
 uniform vec3 point_light_color;
 uniform float point_light_intensity;
 uniform float fog_cement_start_z;
@@ -53,8 +54,11 @@ uniform vec4 bbox_max;
 uniform sampler2D TextureImage0;
 uniform sampler2D TextureImage1;
 uniform sampler2D TextureImage2;
+uniform sampler2D EmissiveTexture;
+uniform int has_emissive_texture;
 uniform sampler2D directional_shadow_map;
-uniform samplerCube point_shadow_map;
+uniform samplerCube point_shadow_map0;
+uniform samplerCube point_shadow_map1;
 
 // O valor de saída ("out") de um Fragment Shader é a cor final do fragmento.
 out vec4 color;
@@ -89,9 +93,14 @@ float DirectionalShadowVisibility(vec3 position, vec3 surfaceNormal)
     return 1.0 - shadow / 9.0;
 }
 
-float PointShadowVisibility(vec3 position, vec3 surfaceNormal, vec3 lightDirection)
+float PointShadowVisibility(
+    vec3 position,
+    vec3 surfaceNormal,
+    vec3 lightPosition,
+    vec3 lightDirection,
+    int lightIndex)
 {
-    vec3 lightToFragment = position - point_light_position;
+    vec3 lightToFragment = position - lightPosition;
     float currentDepth = length(lightToFragment);
     float bias = max(0.025, 0.08 * (1.0 - dot(surfaceNormal, lightDirection)));
     float diskRadius = (1.0 + currentDepth / point_shadow_far_plane) * 0.004;
@@ -108,9 +117,10 @@ float PointShadowVisibility(vec3 position, vec3 surfaceNormal, vec3 lightDirecti
     float shadow = 0.0;
     for (int i = 0; i < 8; ++i)
     {
-        float closestDepth = texture(
-            point_shadow_map,
-            lightToFragment + offsets[i] * diskRadius).r * point_shadow_far_plane;
+        vec3 sampleDirection = lightToFragment + offsets[i] * diskRadius;
+        float closestDepth = lightIndex == 0
+            ? texture(point_shadow_map0, sampleDirection).r * point_shadow_far_plane
+            : texture(point_shadow_map1, sampleDirection).r * point_shadow_far_plane;
         shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
     }
     return 1.0 - shadow / 8.0;
@@ -225,30 +235,44 @@ void main()
         max(dot(n, defaultHalf), 0.0),
         max(material_shininess, 1.0));
 
-    vec3 pointOffset = point_light_position - p.xyz;
-    float pointDistance = length(pointOffset);
-    vec3 pointL = pointOffset / max(pointDistance, 0.0001);
-    vec3 pointHalf = normalize(pointL + v);
-    float pointDiffuse = max(dot(n, pointL), 0.0);
-    float pointSpecular = pow(
-        max(dot(n, pointHalf), 0.0),
-        max(material_shininess, 1.0));
-    float attenuation = 1.0 / (
-        1.0 + 0.09 * pointDistance + 0.032 * pointDistance * pointDistance);
-
     vec3 ambient = Kd0 * 0.025;
     vec3 defaultLighting = default_light_color *
         (Kd0 * defaultDiffuse + material_specular * defaultSpecular);
-    vec3 pointLighting = point_light_color * point_light_intensity * attenuation *
-        (Kd0 * pointDiffuse + material_specular * pointSpecular);
+    vec3 pointLighting = vec3(0.0);
+    for (int lightIndex = 0; lightIndex < POINT_LIGHT_COUNT; ++lightIndex)
+    {
+        vec3 lightOffset = point_light_positions[lightIndex] - p.xyz;
+        float lightDistance = length(lightOffset);
+        vec3 pointL = lightOffset / max(lightDistance, 0.0001);
+        vec3 pointHalf = normalize(pointL + v);
+        float pointDiffuse = max(dot(n, pointL), 0.0);
+        float pointSpecular = pow(
+            max(dot(n, pointHalf), 0.0),
+            max(material_shininess, 1.0));
+        float attenuation = 1.0 / (
+            1.0 + 0.09 * lightDistance +
+            0.032 * lightDistance * lightDistance);
+        vec3 thisPointLighting = point_light_color * point_light_intensity *
+            attenuation * (Kd0 * pointDiffuse + material_specular * pointSpecular);
+        if (shadow_receiver != 0)
+        {
+            thisPointLighting *= PointShadowVisibility(
+                p.xyz,
+                n,
+                point_light_positions[lightIndex],
+                pointL,
+                lightIndex);
+        }
+        pointLighting += thisPointLighting;
+    }
+    vec3 emissive = has_emissive_texture != 0
+        ? texture(EmissiveTexture, texcoords).rgb
+        : vec3(0.0);
 
     if (shadow_receiver != 0)
-    {
         defaultLighting *= DirectionalShadowVisibility(p.xyz, n);
-        pointLighting *= PointShadowVisibility(p.xyz, n, pointL);
-    }
 
-    color.rgb = ambient + defaultLighting + pointLighting;
+    color.rgb = ambient + defaultLighting + pointLighting + emissive;
     float fogDistance = max(
         fog_cement_start_z - p.z,
         p.x - fog_yard_boundary_x);
