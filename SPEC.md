@@ -138,3 +138,14 @@ Para possibilitar a interação do jogador com objetos do cenário, será utiliz
 As limitações listadas a seguir se devem primariamente pelo desejo de incorporar mecânicas distintas em um jogo original em vez de apenas uma releitura. Desta forma, tentaremos manter a compatibilidade visual com a referência do vídeo alterando elementos como jogabilidade e cenário.
  - O mapa não será o mesmo utilizado pelo jogo, sendo uma recriação do ambiente da secretaria do DACOMP, pois gostaríamos de ambientar o jogo no INF.
  - Algumas mecânicas como limpeza e estoque de produtos, visíveis nas imagens 1 e 2 no canto superior esquerdo, ou o sistema de questionar os clientes não serão implementadas. Em seu lugar, implementaremos o monitoramento da câmera e a necessidade de fechar as janelas e/ou a porta.
+
+
+{humasd
+jop
+23
+asdjapsdoas
+
+hunmano
+
+modelo: mopde huamsoadjna}
+
