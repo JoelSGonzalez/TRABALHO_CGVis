@@ -20,7 +20,6 @@
 #include <cstdlib>
 
 // Headers abaixo são específicos de C++
-#include <array>
 #include <set>
 #include <map>
 #include <stack>
@@ -126,6 +125,8 @@ GLuint LoadTextureImage(
     GLenum wrap_mode = GL_CLAMP_TO_EDGE,
     GLuint textureunit = 0); // Função que carrega imagens de textura
 void DrawVirtualObject(const char* object_name); // Desenha um objeto armazenado em g_VirtualScene
+void CreateDirectLightShadowMaps();
+void RenderDirectLightShadowMaps();
 GLuint LoadShader_Vertex(const char* filename);   // Carrega um vertex shader
 GLuint LoadShader_Fragment(const char* filename); // Carrega um fragment shader
 void LoadShader(const char* filename, GLuint shader_id); // Função utilizada pelas duas acima
@@ -237,8 +238,9 @@ GLint g_default_light_color_uniform;
 GLint g_point_light_position_uniform;
 GLint g_point_light_color_uniform;
 GLint g_point_light_intensity_uniform;
-GLint g_point_shadow_map_uniform;
-GLint g_point_light_far_plane_uniform;
+GLint g_directional_shadow_matrix_uniform;
+GLint g_point_shadow_far_plane_uniform;
+GLint g_shadow_receiver_uniform;
 GLint g_fog_cement_start_z_uniform;
 GLint g_fog_yard_boundary_x_uniform;
 GLint g_fog_start_offset_uniform;
@@ -249,24 +251,27 @@ GLint g_fog_color_uniform;
 GLuint g_TextureImage0 = 0;
 GLuint g_TextureImage1 = 0;
 GLuint g_TextureImage2 = 0;
-GLuint g_PointShadowCubemap = 0;
-GLuint g_PointShadowFramebuffer = 0;
-GLuint g_ShadowGpuProgramID = 0;
-GLint g_shadow_model_uniform;
-GLint g_shadow_light_view_projection_uniform;
-GLint g_shadow_light_position_uniform;
-GLint g_shadow_far_plane_uniform;
 const glm::vec3 g_PointLightPosition(2.25f, 2.55f, -2.65f);
+constexpr int g_DirectionalShadowMapSize = 2048;
+constexpr int g_PointShadowMapSize = 1024;
+constexpr float g_PointShadowNearPlane = 0.1f;
+GLuint g_DirectShadowProgramID = 0;
+GLuint g_DirectShadowFramebuffer = 0;
+GLuint g_DirectionalShadowTexture = 0;
+GLuint g_PointShadowCubemap = 0;
+GLint g_ShadowModelUniform = -1;
+GLint g_ShadowLightViewProjectionUniform = -1;
+GLint g_ShadowPointPassUniform = -1;
+GLint g_ShadowPointPositionUniform = -1;
+GLint g_ShadowPointFarPlaneUniform = -1;
+glm::mat4 g_DirectionalLightViewProjection(1.0f);
+float g_PointShadowFarPlane = 1.0f;
 constexpr float g_FogStartOffset = 0.0f;
 constexpr float g_FogEndDistance = 3.1f;
 constexpr float g_FogDensity = 1.2f;
 const glm::vec3 g_FogColor(0.001f, 0.0009f, 0.0012f);
-constexpr GLsizei g_PointShadowMapSize = 1024;
-constexpr float g_PointShadowNearPlane = 0.1f;
-constexpr float g_PointShadowFarPlane = 35.0f;
 
 constexpr int SPHERE = 0;
-constexpr int FLOOR = 4;
 constexpr int TEXTURED = 5;
 constexpr int MATERIAL_COLOR = 6;
 
@@ -360,11 +365,10 @@ float FindNearFloorEdgeZ(const ObjModel& model, const char* shapeName, float cam
 void DrawObjectsFromTheScene(
     glm::mat4& model,
     const std::string& objectName,
-    int objectId,
-    float translateY = 0.0f)
+    int objectId)
 {
     const SceneObject& sceneObject = g_VirtualScene.at(objectName);
-    model = Matrix_Translate(0.0f, translateY, 0.0f);
+    model = Matrix_Identity();
     glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
     if (sceneObject.texture_id != 0)
     {
@@ -394,24 +398,44 @@ void DrawObjectsFromTheScene(
         sceneObject.material_specular.b);
     glUniform1f(g_shininess_uniform, sceneObject.shininess);
     glUniform1f(g_opacity_uniform, sceneObject.opacity);
+    glUniform1i(g_shadow_receiver_uniform, sceneObject.name == "Cement" ? 1 : 0);
     DrawVirtualObject(objectName.c_str());
 }
 
-void InitializePointShadowMap()
+void CreateDirectLightShadowMaps()
 {
-    const GLuint vertexShader =
-        LoadShader_Vertex("../../src/shadow_depth_vertex.glsl");
-    const GLuint fragmentShader =
-        LoadShader_Fragment("../../src/shadow_depth_fragment.glsl");
-    g_ShadowGpuProgramID = CreateGpuProgram(vertexShader, fragmentShader);
-    g_shadow_model_uniform =
-        glGetUniformLocation(g_ShadowGpuProgramID, "model");
-    g_shadow_light_view_projection_uniform =
-        glGetUniformLocation(g_ShadowGpuProgramID, "light_view_projection");
-    g_shadow_light_position_uniform =
-        glGetUniformLocation(g_ShadowGpuProgramID, "light_position");
-    g_shadow_far_plane_uniform =
-        glGetUniformLocation(g_ShadowGpuProgramID, "far_plane");
+    const GLuint vertexShader = LoadShader_Vertex("../../src/direct_shadow_vertex.glsl");
+    const GLuint fragmentShader = LoadShader_Fragment("../../src/direct_shadow_fragment.glsl");
+    g_DirectShadowProgramID = CreateGpuProgram(vertexShader, fragmentShader);
+    g_ShadowModelUniform = glGetUniformLocation(g_DirectShadowProgramID, "model");
+    g_ShadowLightViewProjectionUniform =
+        glGetUniformLocation(g_DirectShadowProgramID, "light_view_projection");
+    g_ShadowPointPassUniform =
+        glGetUniformLocation(g_DirectShadowProgramID, "point_light_pass");
+    g_ShadowPointPositionUniform =
+        glGetUniformLocation(g_DirectShadowProgramID, "point_light_position");
+    g_ShadowPointFarPlaneUniform =
+        glGetUniformLocation(g_DirectShadowProgramID, "point_shadow_far_plane");
+
+    glGenFramebuffers(1, &g_DirectShadowFramebuffer);
+    glGenTextures(1, &g_DirectionalShadowTexture);
+    glBindTexture(GL_TEXTURE_2D, g_DirectionalShadowTexture);
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        GL_DEPTH_COMPONENT24,
+        g_DirectionalShadowMapSize,
+        g_DirectionalShadowMapSize,
+        0,
+        GL_DEPTH_COMPONENT,
+        GL_FLOAT,
+        NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    const GLfloat borderColor[] = {1.0f, 1.0f, 1.0f, 1.0f};
+    glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
 
     glGenTextures(1, &g_PointShadowCubemap);
     glBindTexture(GL_TEXTURE_CUBE_MAP, g_PointShadowCubemap);
@@ -420,13 +444,13 @@ void InitializePointShadowMap()
         glTexImage2D(
             GL_TEXTURE_CUBE_MAP_POSITIVE_X + face,
             0,
-            GL_DEPTH_COMPONENT32F,
+            GL_DEPTH_COMPONENT24,
             g_PointShadowMapSize,
             g_PointShadowMapSize,
             0,
             GL_DEPTH_COMPONENT,
             GL_FLOAT,
-            nullptr);
+            NULL);
     }
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -434,73 +458,152 @@ void InitializePointShadowMap()
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
-    glGenFramebuffers(1, &g_PointShadowFramebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, g_PointShadowFramebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_DirectShadowFramebuffer);
+    glFramebufferTexture2D(
+        GL_FRAMEBUFFER,
+        GL_DEPTH_ATTACHMENT,
+        GL_TEXTURE_2D,
+        g_DirectionalShadowTexture,
+        0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        throw std::runtime_error("Directional shadow framebuffer is incomplete.");
+
     glFramebufferTexture2D(
         GL_FRAMEBUFFER,
         GL_DEPTH_ATTACHMENT,
         GL_TEXTURE_CUBE_MAP_POSITIVE_X,
         g_PointShadowCubemap,
         0);
-    glDrawBuffer(GL_NONE);
-    glReadBuffer(GL_NONE);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         throw std::runtime_error("Point-light shadow framebuffer is incomplete.");
+
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-void DrawShadowSceneObject(const SceneObject& sceneObject, float translateY)
+void RenderShadowCasters()
 {
-    const glm::mat4 model = Matrix_Translate(0.0f, translateY, 0.0f);
-    glUniformMatrix4fv(
-        g_shadow_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
-    glBindVertexArray(sceneObject.vertex_array_object_id);
-    glDrawElements(
-        sceneObject.rendering_mode,
-        static_cast<GLsizei>(sceneObject.num_indices),
-        GL_UNSIGNED_INT,
-        reinterpret_cast<const void*>(sceneObject.first_index * sizeof(GLuint)));
+    for (const auto& entry : g_VirtualScene)
+    {
+        const SceneObject& object = entry.second;
+        if (object.opacity < 1.0f)
+            continue;
+
+        const glm::mat4 model = Matrix_Identity();
+        glUniformMatrix4fv(
+            g_ShadowModelUniform,
+            1,
+            GL_FALSE,
+            glm::value_ptr(model));
+        glBindVertexArray(object.vertex_array_object_id);
+        glDrawElements(
+            object.rendering_mode,
+            static_cast<GLsizei>(object.num_indices),
+            GL_UNSIGNED_INT,
+            reinterpret_cast<void*>(object.first_index * sizeof(GLuint)));
+    }
     glBindVertexArray(0);
 }
 
-void RenderPointShadowMap(GLFWwindow* window)
+void RenderDirectLightShadowMaps()
 {
-    int framebufferWidth;
-    int framebufferHeight;
-    glfwGetFramebufferSize(window, &framebufferWidth, &framebufferHeight);
-    if (framebufferWidth <= 0 || framebufferHeight <= 0)
-        return;
+    glm::vec3 sceneMin(std::numeric_limits<float>::max());
+    glm::vec3 sceneMax(std::numeric_limits<float>::lowest());
+    for (const auto& entry : g_VirtualScene)
+    {
+        const SceneObject& object = entry.second;
+        sceneMin = glm::min(sceneMin, object.bbox_min);
+        sceneMax = glm::max(sceneMax, object.bbox_max);
+    }
 
-    const glm::mat4 shadowProjection = glm::perspective(
-        glm::radians(90.0f),
+    const glm::vec3 sceneCenter = (sceneMin + sceneMax) * 0.5f;
+    const float sceneRadius = glm::length(sceneMax - sceneMin) * 0.65f + 1.0f;
+    const glm::vec3 directionalLight =
+        glm::normalize(glm::vec3(0.4f, 1.0f, 0.25f));
+    const glm::mat4 directionalView = glm::lookAt(
+        sceneCenter + directionalLight * (sceneRadius * 2.0f),
+        sceneCenter,
+        glm::vec3(0.0f, 1.0f, 0.0f));
+    const glm::mat4 directionalProjection = glm::ortho(
+        -sceneRadius,
+        sceneRadius,
+        -sceneRadius,
+        sceneRadius,
+        0.1f,
+        sceneRadius * 4.0f);
+    g_DirectionalLightViewProjection = directionalProjection * directionalView;
+
+    g_PointShadowFarPlane = g_PointShadowNearPlane;
+    for (int corner = 0; corner < 8; ++corner)
+    {
+        const glm::vec3 position(
+            (corner & 1) ? sceneMax.x : sceneMin.x,
+            (corner & 2) ? sceneMax.y : sceneMin.y,
+            (corner & 4) ? sceneMax.z : sceneMin.z);
+        g_PointShadowFarPlane = std::max(
+            g_PointShadowFarPlane,
+            glm::length(position - g_PointLightPosition));
+    }
+    g_PointShadowFarPlane += 1.0f;
+
+    GLint previousViewport[4];
+    glGetIntegerv(GL_VIEWPORT, previousViewport);
+    glEnable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glUseProgram(g_DirectShadowProgramID);
+    glUniform3f(
+        g_ShadowPointPositionUniform,
+        g_PointLightPosition.x,
+        g_PointLightPosition.y,
+        g_PointLightPosition.z);
+    glUniform1f(g_ShadowPointFarPlaneUniform, g_PointShadowFarPlane);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_DirectShadowFramebuffer);
+
+    glViewport(
+        0,
+        0,
+        g_DirectionalShadowMapSize,
+        g_DirectionalShadowMapSize);
+    glFramebufferTexture2D(
+        GL_FRAMEBUFFER,
+        GL_DEPTH_ATTACHMENT,
+        GL_TEXTURE_2D,
+        g_DirectionalShadowTexture,
+        0);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glUniform1i(g_ShadowPointPassUniform, GL_FALSE);
+    glUniformMatrix4fv(
+        g_ShadowLightViewProjectionUniform,
+        1,
+        GL_FALSE,
+        glm::value_ptr(g_DirectionalLightViewProjection));
+    RenderShadowCasters();
+
+    const glm::mat4 pointProjection = glm::perspective(
+        1.57079632679f,
         1.0f,
         g_PointShadowNearPlane,
         g_PointShadowFarPlane);
-    const std::array<glm::vec3, 6> directions = {
+    const glm::vec3 directions[] = {
         glm::vec3(1.0f, 0.0f, 0.0f),
         glm::vec3(-1.0f, 0.0f, 0.0f),
         glm::vec3(0.0f, 1.0f, 0.0f),
         glm::vec3(0.0f, -1.0f, 0.0f),
         glm::vec3(0.0f, 0.0f, 1.0f),
-        glm::vec3(0.0f, 0.0f, -1.0f)};
-    const std::array<glm::vec3, 6> upVectors = {
+        glm::vec3(0.0f, 0.0f, -1.0f)
+    };
+    const glm::vec3 upVectors[] = {
         glm::vec3(0.0f, -1.0f, 0.0f),
         glm::vec3(0.0f, -1.0f, 0.0f),
         glm::vec3(0.0f, 0.0f, 1.0f),
         glm::vec3(0.0f, 0.0f, -1.0f),
         glm::vec3(0.0f, -1.0f, 0.0f),
-        glm::vec3(0.0f, -1.0f, 0.0f)};
-
+        glm::vec3(0.0f, -1.0f, 0.0f)
+    };
     glViewport(0, 0, g_PointShadowMapSize, g_PointShadowMapSize);
-    glBindFramebuffer(GL_FRAMEBUFFER, g_PointShadowFramebuffer);
-    glUseProgram(g_ShadowGpuProgramID);
-    glUniform3f(
-        g_shadow_light_position_uniform,
-        g_PointLightPosition.x,
-        g_PointLightPosition.y,
-        g_PointLightPosition.z);
-    glUniform1f(g_shadow_far_plane_uniform, g_PointShadowFarPlane);
-
+    glUniform1i(g_ShadowPointPassUniform, GL_TRUE);
     for (int face = 0; face < 6; ++face)
     {
         glFramebufferTexture2D(
@@ -512,33 +615,27 @@ void RenderPointShadowMap(GLFWwindow* window)
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
             throw std::runtime_error("Point-light shadow framebuffer is incomplete.");
 
-        glClear(GL_DEPTH_BUFFER_BIT);
-        const glm::mat4 lightView = glm::lookAt(
+        const glm::mat4 pointView = glm::lookAt(
             g_PointLightPosition,
             g_PointLightPosition + directions[face],
             upVectors[face]);
-        const glm::mat4 lightViewProjection = shadowProjection * lightView;
+        const glm::mat4 pointViewProjection = pointProjection * pointView;
+        glClear(GL_DEPTH_BUFFER_BIT);
         glUniformMatrix4fv(
-            g_shadow_light_view_projection_uniform,
+            g_ShadowLightViewProjectionUniform,
             1,
             GL_FALSE,
-            glm::value_ptr(lightViewProjection));
-
-        for (const auto& entry : g_VirtualScene)
-        {
-            const SceneObject& sceneObject = entry.second;
-            if (sceneObject.opacity < 1.0f)
-                continue;
-
-            DrawShadowSceneObject(sceneObject, 0.0f);
-            if (sceneObject.name == "the_floor")
-                DrawShadowSceneObject(sceneObject, 3.0f);
-        }
+            glm::value_ptr(pointViewProjection));
+        RenderShadowCasters();
     }
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glViewport(0, 0, framebufferWidth, framebufferHeight);
     glUseProgram(g_GpuProgramID);
+    glViewport(
+        previousViewport[0],
+        previousViewport[1],
+        previousViewport[2],
+        previousViewport[3]);
 }
 
 int main(int argc, char* argv[])
@@ -619,7 +716,6 @@ int main(int argc, char* argv[])
     // para renderização. Veja slides 180-200 do documento Aula_03_Rendering_Pipeline_Grafico.pdf.
     //
     LoadShadersFromFiles();
-    InitializePointShadowMap();
 
     // Carregamos imagens para serem utilizadas como textura
     g_TextureImage0 = LoadTextureImage("../../data/red_brick_diff_1k.jpg", GL_CLAMP_TO_EDGE, 0); // TextureImage0
@@ -649,6 +745,7 @@ int main(int argc, char* argv[])
         architectureMaterialTextures.push_back(texture->second);
     }
     BuildTrianglesAndAddToVirtualScene(&architecturemodel, architectureMaterialTextures);
+    CreateDirectLightShadowMaps();
     const SceneObject& yardGrass = g_VirtualScene.at("Grass");
     const float cementStartZ =
         FindNearFloorEdgeZ(architecturemodel, "Cement", g_CameraPosition.z);
@@ -675,7 +772,7 @@ int main(int argc, char* argv[])
     glCullFace(GL_BACK);
     glFrontFace(GL_CCW);
 
-    RenderPointShadowMap(window);
+    RenderDirectLightShadowMaps();
 
     // Ficamos em um loop infinito, renderizando, até que o usuário feche a janela
     float previousFrameTime = static_cast<float>(glfwGetTime());
@@ -770,9 +867,6 @@ int main(int argc, char* argv[])
             projection = Matrix_Orthographic(l, r, b, t, nearplane, farplane);
         }
 
-        glActiveTexture(GL_TEXTURE3);
-        glBindTexture(GL_TEXTURE_CUBE_MAP, g_PointShadowCubemap);
-
         glm::mat4 model = Matrix_Identity(); // Transformação identidade de modelagem
 
         // Enviamos as matrizes "view" e "projection" para a placa de vídeo
@@ -780,6 +874,12 @@ int main(int argc, char* argv[])
         // efetivamente aplicadas em todos os pontos.
         glUniformMatrix4fv(g_view_uniform       , 1 , GL_FALSE , glm::value_ptr(view));
         glUniformMatrix4fv(g_projection_uniform , 1 , GL_FALSE , glm::value_ptr(projection));
+        glUniformMatrix4fv(
+            g_directional_shadow_matrix_uniform,
+            1,
+            GL_FALSE,
+            glm::value_ptr(g_DirectionalLightViewProjection));
+        glUniform1f(g_point_shadow_far_plane_uniform, g_PointShadowFarPlane);
         glUniform3f(g_default_light_direction_uniform, 0.4f, 1.0f, 0.25f);
         glUniform3f(g_default_light_color_uniform, 0.035f, 0.04f, 0.055f);
         glUniform3f(
@@ -789,7 +889,6 @@ int main(int argc, char* argv[])
             g_PointLightPosition.z);
         glUniform3f(g_point_light_color_uniform, 1.0f, 0.88f, 0.72f);
         glUniform1f(g_point_light_intensity_uniform, 4.0f);
-        glUniform1f(g_point_light_far_plane_uniform, g_PointShadowFarPlane);
         glUniform1f(g_fog_cement_start_z_uniform, cementStartZ);
         glUniform1f(g_fog_yard_boundary_x_uniform, yardGrassBoundaryX);
         glUniform1f(g_fog_start_offset_uniform, g_FogStartOffset);
@@ -800,6 +899,11 @@ int main(int argc, char* argv[])
             g_FogColor.r,
             g_FogColor.g,
             g_FogColor.b);
+        glActiveTexture(GL_TEXTURE3);
+        glBindTexture(GL_TEXTURE_2D, g_DirectionalShadowTexture);
+        glActiveTexture(GL_TEXTURE4);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, g_PointShadowCubemap);
+        glActiveTexture(GL_TEXTURE0);
 
         std::vector<std::string> transparentObjects;
         for (const auto& sceneEntry : g_VirtualScene)
@@ -811,11 +915,7 @@ int main(int argc, char* argv[])
                 continue;
             }
 
-            const int objectId = sceneEntry.second.name == "the_floor" ? FLOOR : SPHERE;
-
-            DrawObjectsFromTheScene(model, objectName, objectId);
-            if (sceneEntry.second.name == "the_floor")
-                DrawObjectsFromTheScene(model, objectName, objectId, 3.0f);
+            DrawObjectsFromTheScene(model, objectName, SPHERE);
         }
 
         std::sort(
@@ -839,11 +939,7 @@ int main(int argc, char* argv[])
             glDepthMask(GL_FALSE);
             for (const std::string& objectName : transparentObjects)
             {
-                const SceneObject& sceneObject = g_VirtualScene.at(objectName);
-                const int objectId = sceneObject.name == "the_floor" ? FLOOR : SPHERE;
-                DrawObjectsFromTheScene(model, objectName, objectId);
-                if (sceneObject.name == "the_floor")
-                    DrawObjectsFromTheScene(model, objectName, objectId, 3.0f);
+                DrawObjectsFromTheScene(model, objectName, SPHERE);
             }
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);
@@ -874,10 +970,6 @@ int main(int argc, char* argv[])
         // pela biblioteca GLFW.
         glfwPollEvents();
     }
-
-    glDeleteProgram(g_ShadowGpuProgramID);
-    glDeleteFramebuffers(1, &g_PointShadowFramebuffer);
-    glDeleteTextures(1, &g_PointShadowCubemap);
 
     // Finalizamos o uso dos recursos do sistema operacional
     glfwTerminate();
@@ -1021,10 +1113,12 @@ void LoadShadersFromFiles()
         glGetUniformLocation(g_GpuProgramID, "point_light_color");
     g_point_light_intensity_uniform =
         glGetUniformLocation(g_GpuProgramID, "point_light_intensity");
-    g_point_shadow_map_uniform =
-        glGetUniformLocation(g_GpuProgramID, "point_shadow_map");
-    g_point_light_far_plane_uniform =
-        glGetUniformLocation(g_GpuProgramID, "point_light_far_plane");
+    g_directional_shadow_matrix_uniform =
+        glGetUniformLocation(g_GpuProgramID, "directional_shadow_matrix");
+    g_point_shadow_far_plane_uniform =
+        glGetUniformLocation(g_GpuProgramID, "point_shadow_far_plane");
+    g_shadow_receiver_uniform =
+        glGetUniformLocation(g_GpuProgramID, "shadow_receiver");
     g_fog_cement_start_z_uniform =
         glGetUniformLocation(g_GpuProgramID, "fog_cement_start_z");
     g_fog_yard_boundary_x_uniform =
@@ -1043,7 +1137,8 @@ void LoadShadersFromFiles()
     glUniform1i(glGetUniformLocation(g_GpuProgramID, "TextureImage0"), 0);
     glUniform1i(glGetUniformLocation(g_GpuProgramID, "TextureImage1"), 1);
     glUniform1i(glGetUniformLocation(g_GpuProgramID, "TextureImage2"), 2);
-    glUniform1i(g_point_shadow_map_uniform, 3);
+    glUniform1i(glGetUniformLocation(g_GpuProgramID, "directional_shadow_map"), 3);
+    glUniform1i(glGetUniformLocation(g_GpuProgramID, "point_shadow_map"), 4);
     glUseProgram(0);
 }
 

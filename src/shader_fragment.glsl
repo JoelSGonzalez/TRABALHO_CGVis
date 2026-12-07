@@ -35,14 +35,15 @@ uniform vec3 default_light_color;
 uniform vec3 point_light_position;
 uniform vec3 point_light_color;
 uniform float point_light_intensity;
-uniform samplerCube point_shadow_map;
-uniform float point_light_far_plane;
 uniform float fog_cement_start_z;
 uniform float fog_yard_boundary_x;
 uniform float fog_start_offset;
 uniform float fog_end_distance;
 uniform float fog_density;
 uniform vec3 fog_color;
+uniform mat4 directional_shadow_matrix;
+uniform float point_shadow_far_plane;
+uniform int shadow_receiver;
 
 // Parâmetros da axis-aligned bounding box (AABB) do modelo
 uniform vec4 bbox_min;
@@ -52,6 +53,8 @@ uniform vec4 bbox_max;
 uniform sampler2D TextureImage0;
 uniform sampler2D TextureImage1;
 uniform sampler2D TextureImage2;
+uniform sampler2D directional_shadow_map;
+uniform samplerCube point_shadow_map;
 
 // O valor de saída ("out") de um Fragment Shader é a cor final do fragmento.
 out vec4 color;
@@ -60,37 +63,57 @@ out vec4 color;
 #define M_PI   3.14159265358979323846
 #define M_PI_2 1.57079632679489661923
 
-float PointLightShadow(vec3 fragmentPosition, vec3 surfaceNormal)
+float DirectionalShadowVisibility(vec3 position, vec3 surfaceNormal)
 {
-    vec3 fragmentToLight = fragmentPosition - point_light_position;
-    float currentDepth = length(fragmentToLight);
-    if (currentDepth >= point_light_far_plane)
-        return 0.0;
+    vec4 lightPosition = directional_shadow_matrix * vec4(position, 1.0);
+    vec3 projected = lightPosition.xyz / lightPosition.w;
+    projected = projected * 0.5 + 0.5;
+    if (projected.z > 1.0 || projected.x < 0.0 || projected.x > 1.0 ||
+        projected.y < 0.0 || projected.y > 1.0)
+        return 1.0;
 
-    vec3 lightDirection = normalize(-fragmentToLight);
-    float bias = max(0.005 * (1.0 - dot(surfaceNormal, lightDirection)), 0.001);
-    const vec3 sampleOffsets[20] = vec3[](
-        vec3( 1.0,  1.0,  1.0), vec3( 1.0, -1.0,  1.0),
-        vec3(-1.0, -1.0,  1.0), vec3(-1.0,  1.0,  1.0),
-        vec3( 1.0,  1.0, -1.0), vec3( 1.0, -1.0, -1.0),
-        vec3(-1.0, -1.0, -1.0), vec3(-1.0,  1.0, -1.0),
-        vec3( 1.0,  1.0,  0.0), vec3( 1.0, -1.0,  0.0),
-        vec3(-1.0, -1.0,  0.0), vec3(-1.0,  1.0,  0.0),
-        vec3( 1.0,  0.0,  1.0), vec3(-1.0,  0.0,  1.0),
-        vec3( 1.0,  0.0, -1.0), vec3(-1.0,  0.0, -1.0),
-        vec3( 0.0,  1.0,  1.0), vec3( 0.0, -1.0,  1.0),
-        vec3( 0.0, -1.0, -1.0), vec3( 0.0,  1.0, -1.0));
+    vec3 lightDirection = normalize(default_light_direction);
+    float bias = max(0.0005, 0.0015 * (1.0 - dot(surfaceNormal, lightDirection)));
+    vec2 texelSize = 1.0 / vec2(textureSize(directional_shadow_map, 0));
+    float shadow = 0.0;
+    for (int x = -1; x <= 1; ++x)
+    {
+        for (int y = -1; y <= 1; ++y)
+        {
+            float closestDepth = texture(
+                directional_shadow_map,
+                projected.xy + vec2(x, y) * texelSize).r;
+            shadow += projected.z - bias > closestDepth ? 1.0 : 0.0;
+        }
+    }
+    return 1.0 - shadow / 9.0;
+}
+
+float PointShadowVisibility(vec3 position, vec3 surfaceNormal, vec3 lightDirection)
+{
+    vec3 lightToFragment = position - point_light_position;
+    float currentDepth = length(lightToFragment);
+    float bias = max(0.025, 0.08 * (1.0 - dot(surfaceNormal, lightDirection)));
+    float diskRadius = (1.0 + currentDepth / point_shadow_far_plane) * 0.004;
+    const vec3 offsets[8] = vec3[8](
+        vec3(1.0, 1.0, 1.0),
+        vec3(-1.0, 1.0, 1.0),
+        vec3(1.0, -1.0, 1.0),
+        vec3(-1.0, -1.0, 1.0),
+        vec3(1.0, 1.0, -1.0),
+        vec3(-1.0, 1.0, -1.0),
+        vec3(1.0, -1.0, -1.0),
+        vec3(-1.0, -1.0, -1.0));
 
     float shadow = 0.0;
-    float diskRadius = (1.0 + currentDepth / point_light_far_plane) / 25.0;
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 8; ++i)
     {
-        float closestDepth =
-            texture(point_shadow_map, fragmentToLight + sampleOffsets[i] * diskRadius).r *
-            point_light_far_plane;
+        float closestDepth = texture(
+            point_shadow_map,
+            lightToFragment + offsets[i] * diskRadius).r * point_shadow_far_plane;
         shadow += currentDepth - bias > closestDepth ? 1.0 : 0.0;
     }
-    return shadow / 20.0;
+    return 1.0 - shadow / 8.0;
 }
 
 void main()
@@ -216,10 +239,14 @@ void main()
     vec3 ambient = Kd0 * 0.025;
     vec3 defaultLighting = default_light_color *
         (Kd0 * defaultDiffuse + material_specular * defaultSpecular);
-    float pointVisibility = 1.0 - PointLightShadow(p.xyz, n);
     vec3 pointLighting = point_light_color * point_light_intensity * attenuation *
-        pointVisibility *
         (Kd0 * pointDiffuse + material_specular * pointSpecular);
+
+    if (shadow_receiver != 0)
+    {
+        defaultLighting *= DirectionalShadowVisibility(p.xyz, n);
+        pointLighting *= PointShadowVisibility(p.xyz, n, pointL);
+    }
 
     color.rgb = ambient + defaultLighting + pointLighting;
     float fogDistance = max(

@@ -615,14 +615,14 @@ illum 2
 map_Kd -s 0.30311692 0.59149414 1.9498258 textures/concrete_pillar.png
 
 newmtl mat_rooftop
-Ns 202.500000
+Ns 10.000005
 Ka 1.000000 1.000000 1.000000
 Ks 0.500000 0.500000 0.500000
 Ke 0.000000 0.000000 0.000000
 Ni 1.500000
 d 1.000000
 illum 2
-map_Kd -s 1.625 0.75 0.5 textures/rooftop_tiles.png
+map_Kd -s 4.0625 1.875 1.25 textures/rooftop_slab.png
 
 newmtl mat_wall_building
 Ns 22.499992
