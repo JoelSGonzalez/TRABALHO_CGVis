@@ -171,6 +171,8 @@ struct SceneObject
     glm::vec3    bbox_max;
     GLuint       texture_id;
     glm::vec3    material_color;
+    glm::vec3    material_specular;
+    float        shininess;
     float        opacity;
 };
 
@@ -225,11 +227,19 @@ GLint g_object_id_uniform;
 GLint g_bbox_min_uniform;
 GLint g_bbox_max_uniform;
 GLint g_material_color_uniform;
+GLint g_material_specular_uniform;
+GLint g_shininess_uniform;
 GLint g_opacity_uniform;
+GLint g_default_light_direction_uniform;
+GLint g_default_light_color_uniform;
+GLint g_point_light_position_uniform;
+GLint g_point_light_color_uniform;
+GLint g_point_light_intensity_uniform;
 
 GLuint g_TextureImage0 = 0;
 GLuint g_TextureImage1 = 0;
 GLuint g_TextureImage2 = 0;
+const glm::vec3 g_PointLightPosition(2.25f, 2.55f, -2.65f);
 
 constexpr int SPHERE = 0;
 constexpr int FLOOR = 4;
@@ -299,6 +309,12 @@ void DrawObjectsFromTheScene(
         sceneObject.material_color.r,
         sceneObject.material_color.g,
         sceneObject.material_color.b);
+    glUniform3f(
+        g_material_specular_uniform,
+        sceneObject.material_specular.r,
+        sceneObject.material_specular.g,
+        sceneObject.material_specular.b);
+    glUniform1f(g_shininess_uniform, sceneObject.shininess);
     glUniform1f(g_opacity_uniform, sceneObject.opacity);
     DrawVirtualObject(objectName.c_str());
 }
@@ -526,6 +542,15 @@ int main(int argc, char* argv[])
         // efetivamente aplicadas em todos os pontos.
         glUniformMatrix4fv(g_view_uniform       , 1 , GL_FALSE , glm::value_ptr(view));
         glUniformMatrix4fv(g_projection_uniform , 1 , GL_FALSE , glm::value_ptr(projection));
+        glUniform3f(g_default_light_direction_uniform, 0.4f, 1.0f, 0.25f);
+        glUniform3f(g_default_light_color_uniform, 0.035f, 0.04f, 0.055f);
+        glUniform3f(
+            g_point_light_position_uniform,
+            g_PointLightPosition.x,
+            g_PointLightPosition.y,
+            g_PointLightPosition.z);
+        glUniform3f(g_point_light_color_uniform, 1.0f, 0.88f, 0.72f);
+        glUniform1f(g_point_light_intensity_uniform, 4.0f);
 
         std::vector<std::string> transparentObjects;
         for (const auto& sceneEntry : g_VirtualScene)
@@ -730,7 +755,19 @@ void LoadShadersFromFiles()
     g_bbox_min_uniform   = glGetUniformLocation(g_GpuProgramID, "bbox_min");
     g_bbox_max_uniform   = glGetUniformLocation(g_GpuProgramID, "bbox_max");
     g_material_color_uniform = glGetUniformLocation(g_GpuProgramID, "material_color");
+    g_material_specular_uniform = glGetUniformLocation(g_GpuProgramID, "material_specular");
+    g_shininess_uniform = glGetUniformLocation(g_GpuProgramID, "material_shininess");
     g_opacity_uniform = glGetUniformLocation(g_GpuProgramID, "opacity");
+    g_default_light_direction_uniform =
+        glGetUniformLocation(g_GpuProgramID, "default_light_direction");
+    g_default_light_color_uniform =
+        glGetUniformLocation(g_GpuProgramID, "default_light_color");
+    g_point_light_position_uniform =
+        glGetUniformLocation(g_GpuProgramID, "point_light_position");
+    g_point_light_color_uniform =
+        glGetUniformLocation(g_GpuProgramID, "point_light_color");
+    g_point_light_intensity_uniform =
+        glGetUniformLocation(g_GpuProgramID, "point_light_intensity");
 
     // Variáveis em "shader_fragment.glsl" para acesso das imagens de textura
     glUseProgram(g_GpuProgramID);
@@ -984,6 +1021,8 @@ void BuildTrianglesAndAddToVirtualScene(
                 : 0;
             theobject.opacity = 1.0f;
             theobject.material_color = glm::vec3(1.0f);
+            theobject.material_specular = glm::vec3(0.25f);
+            theobject.shininess = 32.0f;
             if (materialId >= 0 &&
                 static_cast<size_t>(materialId) < model->materials.size())
             {
@@ -995,6 +1034,13 @@ void BuildTrianglesAndAddToVirtualScene(
                     static_cast<float>(material.diffuse[0]),
                     static_cast<float>(material.diffuse[1]),
                     static_cast<float>(material.diffuse[2]));
+                theobject.material_specular = glm::vec3(
+                    static_cast<float>(material.specular[0]),
+                    static_cast<float>(material.specular[1]),
+                    static_cast<float>(material.specular[2]));
+                theobject.shininess = std::max(
+                    1.0f,
+                    std::min(512.0f, static_cast<float>(material.shininess)));
             }
 
             std::string sceneObjectKey = theobject.name;

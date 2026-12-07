@@ -27,7 +27,14 @@ uniform mat4 projection;
 #define MATERIAL_COLOR 6
 uniform int object_id;
 uniform vec3 material_color;
+uniform vec3 material_specular;
+uniform float material_shininess;
 uniform float opacity;
+uniform vec3 default_light_direction;
+uniform vec3 default_light_color;
+uniform vec3 point_light_position;
+uniform vec3 point_light_color;
+uniform float point_light_intensity;
 
 // Parâmetros da axis-aligned bounding box (AABB) do modelo
 uniform vec4 bbox_min;
@@ -59,15 +66,8 @@ void main()
     // vértice.
     vec4 p = position_world;
 
-    // Normal do fragmento atual, interpolada pelo rasterizador a partir das
-    // normais de cada vértice.
-    vec4 n = normalize(normal);
-
-    // Vetor que define o sentido da fonte de luz em relação ao ponto atual.
-    vec4 l = normalize(vec4(1.0,1.0,0.0,0.0));
-
-    // Vetor que define o sentido da câmera em relação ao ponto atual.
-    vec4 v = normalize(camera_position - p);
+    vec3 n = normalize(normal.xyz);
+    vec3 v = normalize(camera_position.xyz - p.xyz);
 
     // Coordenadas de textura U e V
     float U = 0.0;
@@ -154,10 +154,31 @@ void main()
         Kd0 = material_color;
     }
 
-    // Equação de Iluminação
-    float lambert = max(0,dot(n,l));
+    vec3 defaultL = normalize(default_light_direction);
+    vec3 defaultHalf = normalize(defaultL + v);
+    float defaultDiffuse = max(dot(n, defaultL), 0.0);
+    float defaultSpecular = pow(
+        max(dot(n, defaultHalf), 0.0),
+        max(material_shininess, 1.0));
 
-    color.rgb = Kd0 * (lambert + 0.01);
+    vec3 pointOffset = point_light_position - p.xyz;
+    float pointDistance = length(pointOffset);
+    vec3 pointL = pointOffset / max(pointDistance, 0.0001);
+    vec3 pointHalf = normalize(pointL + v);
+    float pointDiffuse = max(dot(n, pointL), 0.0);
+    float pointSpecular = pow(
+        max(dot(n, pointHalf), 0.0),
+        max(material_shininess, 1.0));
+    float attenuation = 1.0 / (
+        1.0 + 0.09 * pointDistance + 0.032 * pointDistance * pointDistance);
+
+    vec3 ambient = Kd0 * 0.025;
+    vec3 defaultLighting = default_light_color *
+        (Kd0 * defaultDiffuse + material_specular * defaultSpecular);
+    vec3 pointLighting = point_light_color * point_light_intensity * attenuation *
+        (Kd0 * pointDiffuse + material_specular * pointSpecular);
+
+    color.rgb = ambient + defaultLighting + pointLighting;
 
     color.a = opacity;
 
