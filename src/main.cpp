@@ -52,6 +52,7 @@
 #include "utils.h"
 #include "matrices.h"
 #include "movement.h"
+#include "player_hitbox.h"
 // Estrutura que representa um modelo geométrico carregado a partir de um
 // arquivo ".obj". Veja https://en.wikipedia.org/wiki/Wavefront_.obj_file .
 struct ObjModel
@@ -352,6 +353,34 @@ void DrawObjectsFromTheScene(
     DrawVirtualObject(objectName.c_str());
 }
 
+void DrawPlayerHitbox()
+{
+    if (!PlayerHitbox::IsVisible())
+        return;
+
+    const PlayerHitbox::EllipsoidShape& shape = PlayerHitbox::Get();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glUniform1i(g_object_id_uniform, MATERIAL_COLOR);
+    glUniform3f(g_material_color_uniform, 0.1f, 0.9f, 0.25f);
+    glUniform3f(g_material_specular_uniform, 0.0f, 0.0f, 0.0f);
+    glUniform1f(g_shininess_uniform, 1.0f);
+    glUniform1f(g_opacity_uniform, 0.45f);
+    glUniform4f(g_bbox_min_uniform, -1.0f, -1.0f, -1.0f, 1.0f);
+    glUniform4f(g_bbox_max_uniform, 1.0f, 1.0f, 1.0f, 1.0f);
+    glBindVertexArray(PlayerHitbox::GetVertexArray());
+    const glm::mat4 model =
+        Matrix_Translate(shape.center.x, shape.center.y, shape.center.z) *
+        Matrix_Scale(shape.radii.x, shape.radii.y, shape.radii.z);
+    glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
+    glDrawArrays(GL_TRIANGLES, 0, PlayerHitbox::GetVertexCount());
+
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+
 void InitializePointShadowMap()
 {
     const GLuint vertexShader =
@@ -552,6 +581,8 @@ int main(int argc, char* argv[])
     // Carregamento de todas funções definidas por OpenGL 3.3, utilizando a
     // biblioteca GLAD.
     gladLoadGLLoader((GLADloadproc) glfwGetProcAddress);
+    PlayerHitbox::Initialize();
+    PlayerHitbox::Update(Movement::GetCameraPosition());
 
     // Definimos a função de callback que será chamada sempre que a janela for
     // redimensionada, por consequência alterando o tamanho do "framebuffer"
@@ -643,6 +674,7 @@ int main(int argc, char* argv[])
 
         Movement::UpdateCamera(window, deltaTime);
         const glm::vec3 cameraPosition = Movement::GetCameraPosition();
+        PlayerHitbox::Update(cameraPosition);
         const glm::vec3 cameraFront = Movement::GetCameraFront();
 
         // Aqui executamos as operações de renderização
@@ -782,6 +814,8 @@ int main(int argc, char* argv[])
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);
         }
+
+        DrawPlayerHitbox();
 
         // Imprimimos na tela os ângulos de Euler que controlam a rotação do
         // terceiro cubo.
@@ -1482,6 +1516,9 @@ void FramebufferSizeCallback(GLFWwindow* window, int width, int height)
 void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     Movement::KeyCallback(window, key, scancode, action, mods);
+
+    if (key == GLFW_KEY_B && action == GLFW_PRESS)
+        PlayerHitbox::ToggleVisibility();
 
     // Se o usuário apertar a tecla R, recarregamos os shaders dos arquivos "shader_fragment.glsl" e "shader_vertex.glsl".
     if (key == GLFW_KEY_R && action == GLFW_PRESS)
