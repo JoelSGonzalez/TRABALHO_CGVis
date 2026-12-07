@@ -190,6 +190,8 @@ namespace
             return "Open/close door";
         case Scene::InteractionTarget::ComputerScreen:
             return "View security camera";
+        case Scene::InteractionTarget::Customer:
+            return "Accept or reject customer";
         default:
             return nullptr;
         }
@@ -205,10 +207,34 @@ namespace
         if (width <= 0 || height <= 0)
             return;
 
-        const char* caption = securityCameraActive
-            ? "Exit security camera"
-            : GetInteractionActionCaption(hit.target);
-        if (caption == nullptr)
+        std::string caption;
+        std::string status;
+        if (securityCameraActive)
+        {
+            caption = "Click to exit security camera";
+        }
+        else if (hit.target == Scene::InteractionTarget::Customer)
+        {
+            caption = "Left-click: Accept  |  Right-click: Reject";
+            float secondsRemaining = 0.0f;
+            if (NPC::GetCustomerTimeRemaining(secondsRemaining))
+            {
+                char timerText[48] = {};
+                std::snprintf(
+                    timerText,
+                    sizeof(timerText),
+                    "Auto-reject in %d s",
+                    static_cast<int>(std::ceil(secondsRemaining)));
+                status = timerText;
+            }
+        }
+        else if (hit.target != Scene::InteractionTarget::None)
+        {
+            const char* action = GetInteractionActionCaption(hit.target);
+            caption = std::string("Left/right-click: ") + action;
+        }
+
+        if (caption.empty())
         {
             const float outlineHalfWidth = 4.0f / width;
             const float outlineHalfHeight = 4.0f / height;
@@ -237,56 +263,69 @@ namespace
 
         const float pixelsToNdcX = 2.0f / width;
         const float pixelsToNdcY = 2.0f / height;
-        const float radiusPixels = 18.0f;
+        const float radiusPixels = 15.0f;
         const float radiusX = radiusPixels * pixelsToNdcX;
         const float radiusY = radiusPixels * pixelsToNdcY;
-        TextRendering_PrintCircle(
-            0.0f,
-            0.0f,
-            radiusX,
-            radiusY,
-            true,
-            0.025f,
-            0.035f,
-            0.05f,
-            0.86f);
-        TextRendering_PrintCircle(
-            0.0f,
-            0.0f,
-            radiusX,
-            radiusY,
-            false,
-            0.95f,
-            0.95f,
-            0.88f,
-            1.0f);
-
-        const std::string key = "F";
-        const float keyWidth = TextRendering_StringWidth(window, key, 1.0f);
+        const float badgeOffsetX = 1.55f * radiusX;
+        const char* buttonLabels[] = { "L", "R" };
+        const float buttonPositions[] = { -badgeOffsetX, badgeOffsetX };
         const float lineHeight = TextRendering_LineHeight(window);
-        TextRendering_PrintStringColored(
-            window,
-            key,
-            -0.5f * keyWidth,
-            -0.36f * lineHeight,
-            1.0f,
-            1.0f,
-            1.0f,
-            0.94f,
-            1.0f);
+        for (size_t button = 0; button < 2; ++button)
+        {
+            TextRendering_PrintCircle(
+                buttonPositions[button],
+                0.0f,
+                radiusX,
+                radiusY,
+                true,
+                0.025f,
+                0.035f,
+                0.05f,
+                0.86f);
+            TextRendering_PrintCircle(
+                buttonPositions[button],
+                0.0f,
+                radiusX,
+                radiusY,
+                false,
+                0.95f,
+                0.95f,
+                0.88f,
+                1.0f);
+            const std::string label = buttonLabels[button];
+            const float labelWidth =
+                TextRendering_StringWidth(window, label, 1.0f);
+            TextRendering_PrintStringColored(
+                window,
+                label,
+                buttonPositions[button] - 0.5f * labelWidth,
+                -0.36f * lineHeight,
+                1.0f,
+                1.0f,
+                1.0f,
+                0.94f,
+                1.0f);
+        }
 
         const float captionScale = 0.8f;
         const float captionWidth =
             TextRendering_StringWidth(window, caption, captionScale);
+        const float statusWidth = status.empty()
+            ? 0.0f
+            : TextRendering_StringWidth(window, status, captionScale);
+        const float panelWidth = std::max(captionWidth, statusWidth);
         const float captionLineHeight = captionScale * lineHeight;
         const float captionBaseline =
             -radiusY - 4.0f * pixelsToNdcY - captionLineHeight;
         const float horizontalPadding = 8.0f * pixelsToNdcX;
         const float verticalPadding = 3.0f * pixelsToNdcY;
+        const float statusLineHeight =
+            status.empty() ? 0.0f : captionLineHeight;
         TextRendering_PrintRectangle(
-            -0.5f * captionWidth - horizontalPadding,
-            captionBaseline - verticalPadding,
-            0.5f * captionWidth + horizontalPadding,
+            -0.5f * panelWidth - horizontalPadding,
+            captionBaseline - verticalPadding -
+                (status.empty() ? 0.0f : statusLineHeight),
+            0.5f * panelWidth + horizontalPadding,
             captionBaseline + captionLineHeight + verticalPadding,
             0.025f,
             0.035f,
@@ -302,6 +341,21 @@ namespace
             0.95f,
             0.88f,
             1.0f);
+        if (!status.empty())
+        {
+            const float statusBaseline =
+                captionBaseline - statusLineHeight;
+            TextRendering_PrintStringColored(
+                window,
+                status,
+                -0.5f * statusWidth,
+                statusBaseline,
+                captionScale,
+                1.0f,
+                0.78f,
+                0.44f,
+                1.0f);
+        }
     }
 
     void ResizeRenderTarget(RenderTarget& target, int width, int height)
@@ -497,7 +551,6 @@ int main(int argc, char* argv[])
     ShaderProgram::Program shaderProgram;
     WindowCallbacks::Context callbackContext(shaderProgram);
     WindowCallbacks::Install(window, callbackContext);
-    glfwSetMouseButtonCallback(window, Movement::MouseButtonCallback);
     glfwSetCursorPosCallback(window, Movement::CursorPosCallback);
 
     glfwMakeContextCurrent(window);

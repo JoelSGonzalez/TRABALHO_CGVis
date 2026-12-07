@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <random>
 #include <vector>
 
@@ -18,7 +19,8 @@ namespace
     constexpr int NPC_PATH_SEGMENTS = 100;
     constexpr bool NPC_SPHERES_ENABLED = true;
     constexpr float NPC_SPHERE_SPEED = 2.25f;
-    constexpr float NPC_SPHERE_WAIT_SECONDS = 3.0f;
+    constexpr float NPC_CUSTOMER_DEFAULT_WAIT_SECONDS = 10.0f;
+    constexpr float NPC_CUSTOMER_TEST_WAITS[] = { 10.0f, 15.0f, 20.0f };
     constexpr float NPC_DOOR_APPROACH_CLEARANCE = 0.3f;
     constexpr float NPC_DOOR_TURNAROUND_WAIT_SECONDS = 0.4f;
     constexpr float NPC_DOOR_OPEN_WAIT_SECONDS = 0.5f;
@@ -61,6 +63,9 @@ namespace
     GLuint g_SphereVertexArray = 0;
     GLuint g_SphereVertexBuffer = 0;
     GLsizei g_SphereVertexCount = 0;
+    bool g_TestTimerAlternation = false;
+    size_t g_NextTestWaitIndex = 0;
+    bool g_CustomerWaiting = false;
     std::vector<PathDrawRange> g_PathDrawRanges;
     std::vector<glm::vec3> g_RoutePoints[2];
     std::vector<float> g_RouteCumulativeDistances[2];
@@ -354,6 +359,7 @@ namespace
         g_Sphere.position = GetRoutePosition(g_Sphere.routeIndex, 0.0f);
         g_Sphere.turnedBackAtClosedDoor = false;
         g_Sphere.doorExitInProgress = false;
+        g_CustomerWaiting = false;
         g_Sphere.state = SphereState::Outbound;
     }
 
@@ -407,15 +413,38 @@ namespace
             {
                 g_Sphere.distanceAlongRoute =
                     g_RouteLengths[g_Sphere.routeIndex];
-                g_Sphere.waitRemaining = NPC_SPHERE_WAIT_SECONDS;
+                if (g_TestTimerAlternation)
+                {
+                    g_Sphere.waitRemaining =
+                        NPC_CUSTOMER_TEST_WAITS[g_NextTestWaitIndex];
+                    g_NextTestWaitIndex =
+                        (g_NextTestWaitIndex + 1) %
+                        (sizeof(NPC_CUSTOMER_TEST_WAITS) /
+                         sizeof(NPC_CUSTOMER_TEST_WAITS[0]));
+                }
+                else
+                {
+                    g_Sphere.waitRemaining =
+                        NPC_CUSTOMER_DEFAULT_WAIT_SECONDS;
+                }
+                g_CustomerWaiting = true;
                 g_Sphere.state = SphereState::Waiting;
             }
         }
         else if (g_Sphere.state == SphereState::Waiting)
         {
-            g_Sphere.waitRemaining -= deltaTime;
-            if (g_Sphere.waitRemaining <= 0.0f)
-                g_Sphere.state = SphereState::Returning;
+            if (g_CustomerWaiting)
+            {
+                g_Sphere.waitRemaining -= deltaTime;
+                if (g_Sphere.waitRemaining <= 0.0f)
+                    NPC::ResolveCustomer(false);
+            }
+            else
+            {
+                g_Sphere.waitRemaining -= deltaTime;
+                if (g_Sphere.waitRemaining <= 0.0f)
+                    g_Sphere.state = SphereState::Returning;
+            }
         }
         else if (g_Sphere.state == SphereState::Returning)
         {
@@ -455,6 +484,7 @@ namespace
                 if (g_Sphere.distanceAlongRoute <= 0.0f)
                 {
                     g_Sphere.state = SphereState::Unloaded;
+                    g_CustomerWaiting = false;
                     return;
                 }
             }
@@ -639,6 +669,60 @@ namespace NPC
         hitbox.center =
             g_Sphere.position + glm::vec3(0.0f, hitbox.radii.y, 0.0f);
         return true;
+    }
+
+    bool IsCustomerWaiting()
+    {
+        return g_CustomerWaiting &&
+            g_Sphere.state == SphereState::Waiting;
+    }
+
+    bool GetCustomerTimeRemaining(float& seconds)
+    {
+        if (!IsCustomerWaiting())
+            return false;
+        seconds = std::max(g_Sphere.waitRemaining, 0.0f);
+        return true;
+    }
+
+    void ResolveCustomer(bool accepted)
+    {
+        if (!IsCustomerWaiting())
+            return;
+
+        g_CustomerWaiting = false;
+        g_Sphere.waitRemaining = 0.0f;
+        g_Sphere.state = SphereState::Returning;
+        std::fprintf(
+            stdout,
+            "Customer %s.\n",
+            accepted ? "accepted" : "rejected");
+        std::fflush(stdout);
+    }
+
+    void SetTestTimerAlternation(bool enabled)
+    {
+        g_TestTimerAlternation = enabled;
+        g_NextTestWaitIndex = 0;
+    }
+
+    void RenderInteractionTarget(GLint modelUniform)
+    {
+        if (!IsCustomerWaiting())
+            return;
+
+        PlayerHitbox::EllipsoidShape hitbox;
+        if (!GetHitbox(hitbox))
+            return;
+
+        glm::mat4 model(1.0f);
+        model = glm::translate(model, hitbox.center);
+        model = glm::scale(model, hitbox.radii);
+        glUniformMatrix4fv(
+            modelUniform, 1, GL_FALSE, glm::value_ptr(model));
+        glBindVertexArray(g_SphereVertexArray);
+        glDrawArrays(GL_TRIANGLES, 0, g_SphereVertexCount);
+        glBindVertexArray(0);
     }
 
     void TogglePathVisibility()

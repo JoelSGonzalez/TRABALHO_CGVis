@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -1105,6 +1106,43 @@ namespace Scene
         InteractionTarget target = InteractionTarget::None;
         float closestDistance = maxDistance;
         size_t hitWindowIndex = 0;
+        if (NPC::IsCustomerWaiting())
+        {
+            PlayerHitbox::EllipsoidShape customerHitbox;
+            if (NPC::GetHitbox(customerHitbox))
+            {
+                const glm::vec3 relative =
+                    origin - customerHitbox.center;
+                const glm::vec3 scaledDirection(
+                    rayDirection.x / customerHitbox.radii.x,
+                    rayDirection.y / customerHitbox.radii.y,
+                    rayDirection.z / customerHitbox.radii.z);
+                const glm::vec3 scaledOrigin(
+                    relative.x / customerHitbox.radii.x,
+                    relative.y / customerHitbox.radii.y,
+                    relative.z / customerHitbox.radii.z);
+                const float a = glm::dot(scaledDirection, scaledDirection);
+                const float b =
+                    2.0f * glm::dot(scaledOrigin, scaledDirection);
+                const float c =
+                    glm::dot(scaledOrigin, scaledOrigin) - 1.0f;
+                const float discriminant = b * b - 4.0f * a * c;
+                if (discriminant >= 0.0f)
+                {
+                    float distance =
+                        (-b - std::sqrt(discriminant)) / (2.0f * a);
+                    if (distance < 0.0f)
+                        distance =
+                            (-b + std::sqrt(discriminant)) / (2.0f * a);
+                    if (distance >= 0.0f && distance <= closestDistance)
+                    {
+                        closestDistance = distance;
+                        target = InteractionTarget::Customer;
+                    }
+                }
+            }
+        }
+
         if (windowObject != nullptr)
         {
             for (size_t instanceIndex = 0;
@@ -1212,6 +1250,11 @@ namespace Scene
         {
             objectName = "Computer";
         }
+        else if (hit.target == InteractionTarget::Customer)
+        {
+            NPC::RenderInteractionTarget(modelUniform);
+            return;
+        }
         else
         {
             return;
@@ -1273,7 +1316,8 @@ namespace Scene
     InteractionTarget InteractWithTarget(
         const glm::vec3& origin,
         const glm::vec3& direction,
-        float maxDistance)
+        float maxDistance,
+        bool acceptCustomer)
     {
         const InteractionHit hit =
             GetInteractionHit(origin, direction, maxDistance);
@@ -1281,6 +1325,8 @@ namespace Scene
             ToggleWindow(hit.instanceIndex);
         else if (hit.target == InteractionTarget::Door)
             ToggleEntryDoor();
+        else if (hit.target == InteractionTarget::Customer)
+            NPC::ResolveCustomer(acceptCustomer);
         return hit.target;
     }
 

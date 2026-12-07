@@ -37,7 +37,8 @@ namespace Scene
         None,
         Window,
         Door,
-        ComputerScreen
+        ComputerScreen,
+        Customer
     };
 
     struct InteractionHit
@@ -58,7 +59,8 @@ namespace Scene
     InteractionTarget InteractWithTarget(
         const glm::vec3& origin,
         const glm::vec3& direction,
-        float maxDistance);
+        float maxDistance,
+        bool acceptCustomer);
     InteractionHit GetInteractionHit(
         const glm::vec3& origin,
         const glm::vec3& direction,

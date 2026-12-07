@@ -5,8 +5,8 @@
 - [ ] Fix ground texture.
 - [ ] Add different NPC variations.
 - [ ] Adjust NPC departure behavior:
-  - [ ] NPCs only leave after interaction or a longer waiting period.
-  - [ ] If the player doesn't interact within a given timeframe, the NPC is rejected and leaves.
+  - [x] NPCs leave after interaction or a customer wait period.
+  - [x] If the player doesn't interact within the wait period, the NPC is rejected and leaves.
   - [ ] Use this mechanic to help identify doppelgangers.
 - [ ] Add counters for real clients:
   - [ ] Accepted clients.

@@ -22,7 +22,7 @@ namespace WindowCallbacks
         RenderMode renderMode;
         bool shadowMapsDirty;
         bool securityCameraActive;
-        bool testFeaturesEnabled;
+        bool alternateCustomerTimers;
 
         explicit Context(ShaderProgram::Program& program);
     };

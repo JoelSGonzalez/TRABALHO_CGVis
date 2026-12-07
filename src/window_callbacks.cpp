@@ -1,6 +1,7 @@
 #include "window_callbacks.h"
 
 #include "movement.h"
+#include "npc.h"
 #include "player_hitbox.h"
 #include "scene.h"
 
@@ -37,41 +38,18 @@ namespace WindowCallbacks
             if (key == GLFW_KEY_1 && action == GLFW_PRESS &&
                 context != nullptr)
             {
-                context->testFeaturesEnabled =
-                    !context->testFeaturesEnabled;
+                context->alternateCustomerTimers =
+                    !context->alternateCustomerTimers;
+                NPC::SetTestTimerAlternation(
+                    context->alternateCustomerTimers);
                 std::fprintf(
                     stdout,
-                    "Test features: %s\n",
-                    context->testFeaturesEnabled ? "enabled" : "disabled");
+                    "Alternating customer timers: %s%s\n",
+                    context->alternateCustomerTimers ? "enabled" : "disabled",
+                    context->alternateCustomerTimers
+                    ? " (10, 15, 20 seconds)"
+                    : " (10 seconds)");
                 std::fflush(stdout);
-            }
-            if (key == GLFW_KEY_F && action == GLFW_PRESS)
-            {
-                if (context != nullptr && context->securityCameraActive)
-                {
-                    context->securityCameraActive = false;
-                    Movement::SetMouseLookEnabled(true);
-                }
-                else
-                {
-                    const Scene::InteractionTarget target =
-                        Scene::InteractWithTarget(
-                            Movement::GetCameraPosition(),
-                            Movement::GetCameraFront(),
-                            2.5f * PlayerHitbox::Get().radii.y);
-                    if (target == Scene::InteractionTarget::ComputerScreen &&
-                        context != nullptr)
-                    {
-                        context->securityCameraActive = true;
-                        Movement::SetMouseLookEnabled(false);
-                    }
-                    else if (
-                        target == Scene::InteractionTarget::Door &&
-                        context != nullptr)
-                    {
-                        context->shadowMapsDirty = true;
-                    }
-                }
             }
 
             if (key == GLFW_KEY_B && action == GLFW_PRESS &&
@@ -126,6 +104,48 @@ namespace WindowCallbacks
             }
         }
 
+        void MouseButtonCallback(
+            GLFWwindow* window,
+            int button,
+            int action,
+            int mods)
+        {
+            Movement::MouseButtonCallback(window, button, action, mods);
+            if ((button != GLFW_MOUSE_BUTTON_LEFT &&
+                 button != GLFW_MOUSE_BUTTON_RIGHT) ||
+                action != GLFW_PRESS)
+            {
+                return;
+            }
+
+            Context* context = static_cast<Context*>(
+                glfwGetWindowUserPointer(window));
+            if (context != nullptr && context->securityCameraActive)
+            {
+                context->securityCameraActive = false;
+                Movement::SetMouseLookEnabled(true);
+                return;
+            }
+
+            const Scene::InteractionTarget target =
+                Scene::InteractWithTarget(
+                    Movement::GetCameraPosition(),
+                    Movement::GetCameraFront(),
+                    2.5f * PlayerHitbox::Get().radii.y,
+                    button == GLFW_MOUSE_BUTTON_LEFT);
+            if (target == Scene::InteractionTarget::ComputerScreen &&
+                context != nullptr)
+            {
+                context->securityCameraActive = true;
+                Movement::SetMouseLookEnabled(false);
+            }
+            else if (target == Scene::InteractionTarget::Door &&
+                context != nullptr)
+            {
+                context->shadowMapsDirty = true;
+            }
+        }
+
         void ErrorCallback(int, const char* description)
         {
             std::fprintf(stderr, "ERROR: GLFW: %s\n", description);
@@ -138,7 +158,7 @@ namespace WindowCallbacks
           renderMode(RenderMode::ShadowsReducedResolution),
           shadowMapsDirty(false),
           securityCameraActive(false),
-          testFeaturesEnabled(false)
+          alternateCustomerTimers(false)
     {
     }
 
@@ -146,6 +166,7 @@ namespace WindowCallbacks
     {
         glfwSetWindowUserPointer(window, &context);
         glfwSetKeyCallback(window, KeyCallback);
+        glfwSetMouseButtonCallback(window, MouseButtonCallback);
         glfwSetFramebufferSizeCallback(window, FramebufferSizeCallback);
     }
 
