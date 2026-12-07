@@ -9,8 +9,6 @@
 #include <GLFW/glfw3.h>
 #include <glm/gtc/matrix_transform.hpp>
 
-void Correcao_KeyCallback(int key, int action, int mods);
-
 namespace
 {
     struct CollisionBounds
@@ -228,6 +226,27 @@ namespace Movement
         return g_ShowInfoText;
     }
 
+    void SetPerspectiveProjection(bool enabled)
+    {
+        g_UsePerspectiveProjection = enabled;
+    }
+
+    void SetInfoTextVisible(bool visible)
+    {
+        g_ShowInfoText = visible;
+    }
+
+    void ResetModelPose()
+    {
+        g_AngleX = 0.0f;
+        g_AngleY = 0.0f;
+        g_AngleZ = 0.0f;
+        g_ForearmAngleX = 0.0f;
+        g_ForearmAngleZ = 0.0f;
+        g_TorsoPositionX = 0.0f;
+        g_TorsoPositionY = 0.0f;
+    }
+
     void GetEulerAngles(float& x, float& y, float& z)
     {
         x = g_AngleX;
@@ -379,33 +398,5 @@ namespace Movement
             g_TorsoPositionX += 0.01f * dx;
             g_TorsoPositionY -= 0.01f * dy;
         }
-    }
-
-    void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
-    {
-        ::Correcao_KeyCallback(key, action, mods);
-
-        if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-            glfwSetWindowShouldClose(window, GL_TRUE);
-
-        if (key == GLFW_KEY_SPACE && action == GLFW_PRESS)
-        {
-            g_AngleX = 0.0f;
-            g_AngleY = 0.0f;
-            g_AngleZ = 0.0f;
-            g_ForearmAngleX = 0.0f;
-            g_ForearmAngleZ = 0.0f;
-            g_TorsoPositionX = 0.0f;
-            g_TorsoPositionY = 0.0f;
-        }
-
-        if (key == GLFW_KEY_P && action == GLFW_PRESS)
-            g_UsePerspectiveProjection = true;
-
-        if (key == GLFW_KEY_O && action == GLFW_PRESS)
-            g_UsePerspectiveProjection = false;
-
-        if (key == GLFW_KEY_H && action == GLFW_PRESS)
-            g_ShowInfoText = !g_ShowInfoText;
     }
 }

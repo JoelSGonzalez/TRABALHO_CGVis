@@ -1,9 +1,10 @@
+
 #ifndef WINDOW_CALLBACKS_H
 #define WINDOW_CALLBACKS_H
 
 #include "shader_program.h"
 
-#include <GLFW/glfw3.h>
+struct GLFWwindow;
 
 namespace WindowCallbacks
 {
@@ -24,11 +25,12 @@ namespace WindowCallbacks
         bool securityCameraActive;
         bool testFeaturesEnabled;
         double customerWaitDuration;
+
         explicit Context(ShaderProgram::Program& program);
     };
 
-    void InstallErrorHandler();
     void Install(GLFWwindow* window, Context& context);
+    void InstallErrorHandler();
     float GetScreenRatio(const Context& context);
 }
 

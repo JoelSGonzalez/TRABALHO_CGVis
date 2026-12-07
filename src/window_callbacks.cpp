@@ -1,3 +1,5 @@
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 
 #include "window_callbacks.h"
 
@@ -5,8 +7,12 @@
 #include "npc.h"
 #include "player_hitbox.h"
 #include "scene.h"
+#include "shader_program.h"
 
 #include <cstdio>
+
+// Implemented elsewhere.
+void Correcao_KeyCallback(int key, int action, int mods);
 
 namespace WindowCallbacks
 {
@@ -15,84 +21,130 @@ namespace WindowCallbacks
         void FramebufferSizeCallback(GLFWwindow* window, int width, int height)
         {
             glViewport(0, 0, width, height);
-            Context* context = static_cast<Context*>(glfwGetWindowUserPointer(window));
+
+            Context* context = static_cast<Context*>(
+                glfwGetWindowUserPointer(window));
+
             if (context != nullptr && height != 0)
                 context->screenRatio = static_cast<float>(width) / height;
         }
 
         void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
         {
-            Movement::KeyCallback(window, key, scancode, action, mods);
-            Context* context = static_cast<Context*>(glfwGetWindowUserPointer(window));
+            Context* context = static_cast<Context*>(
+                glfwGetWindowUserPointer(window));
 
-            if (key == GLFW_KEY_1 && action == GLFW_PRESS && context != nullptr)
+            // Preserve the original callback behavior for all key actions.
+            Correcao_KeyCallback(key, action, mods);
+
+            if (action != GLFW_PRESS)
+                return;
+
+            switch (key)
             {
+            case GLFW_KEY_ESCAPE:
+                glfwSetWindowShouldClose(window, GL_TRUE);
+                break;
+
+            case GLFW_KEY_SPACE:
+                Movement::ResetModelPose();
+                break;
+
+            case GLFW_KEY_P:
+                Movement::SetPerspectiveProjection(true);
+                break;
+
+            case GLFW_KEY_O:
+                Movement::SetPerspectiveProjection(false);
+                break;
+
+            case GLFW_KEY_H:
+                Movement::SetInfoTextVisible(!Movement::ShowsInfoText());
+                break;
+
+            case GLFW_KEY_1:
                 NPC::CycleCustomerWaitDuration();
-                context->customerWaitDuration = NPC::GetSelectedCustomerWaitDuration();
 
-                std::fprintf(stdout, "Customer wait duration: %.0f seconds\n", context->customerWaitDuration);
-                std::fflush(stdout);
-            }
+                if (context != nullptr)
+                    context->customerWaitDuration =
+                        NPC::GetSelectedCustomerWaitDuration();
+                break;
 
-            if (key == GLFW_KEY_B && action == GLFW_PRESS && context != nullptr)
-            {
+            case GLFW_KEY_B:
+                if (context == nullptr)
+                    break;
+
                 switch (context->renderMode)
                 {
                 case RenderMode::ShadowsFullResolution:
                     context->renderMode = RenderMode::NoShadowsFullResolution;
                     break;
+
                 case RenderMode::NoShadowsFullResolution:
                     context->renderMode = RenderMode::NoShadowsReducedResolution;
                     break;
+
                 case RenderMode::NoShadowsReducedResolution:
                     context->renderMode = RenderMode::ShadowsReducedResolution;
                     break;
+
                 case RenderMode::ShadowsReducedResolution:
                     context->renderMode = RenderMode::ShadowsFullResolution;
                     break;
                 }
 
-                const char* modeName = "shadows, full resolution";
-                switch (context->renderMode)
                 {
-                case RenderMode::ShadowsFullResolution:
-                    modeName = "shadows, full resolution";
-                    break;
-                case RenderMode::NoShadowsFullResolution:
-                    modeName = "no shadows, full resolution";
-                    break;
-                case RenderMode::NoShadowsReducedResolution:
-                    modeName = "no shadows, half resolution";
-                    break;
-                case RenderMode::ShadowsReducedResolution:
-                    modeName = "shadows, half resolution";
-                    break;
+                    const char* modeName = "shadows, full resolution";
+
+                    switch (context->renderMode)
+                    {
+                    case RenderMode::ShadowsFullResolution:
+                        modeName = "shadows, full resolution";
+                        break;
+
+                    case RenderMode::NoShadowsFullResolution:
+                        modeName = "no shadows, full resolution";
+                        break;
+
+                    case RenderMode::NoShadowsReducedResolution:
+                        modeName = "no shadows, half resolution";
+                        break;
+
+                    case RenderMode::ShadowsReducedResolution:
+                        modeName = "shadows, half resolution";
+                        break;
+                    }
+
+                    std::fprintf(stdout, "Rendering mode: %s\n", modeName);
+                    std::fflush(stdout);
                 }
+                break;
 
-                std::fprintf(stdout, "Rendering mode: %s\n", modeName);
-                std::fflush(stdout);
-            }
-
-            if (key == GLFW_KEY_R && action == GLFW_PRESS)
-            {
+            case GLFW_KEY_R:
                 if (context == nullptr || context->shaderProgram == nullptr)
-                    return;
+                    break;
 
                 ShaderProgram::Reload(*context->shaderProgram);
                 std::fprintf(stdout, "Shaders recarregados!\n");
                 std::fflush(stdout);
+                break;
             }
         }
 
         void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
         {
             Movement::MouseButtonCallback(window, button, action, mods);
+
             if ((button != GLFW_MOUSE_BUTTON_LEFT &&
                  button != GLFW_MOUSE_BUTTON_RIGHT) ||
                 action != GLFW_PRESS)
+            {
                 return;
+            }
 
-            Context* context = static_cast<Context*>(glfwGetWindowUserPointer(window));
+            Context* context = static_cast<Context*>(
+                glfwGetWindowUserPointer(window));
+
             if (context != nullptr && context->securityCameraActive)
             {
                 context->securityCameraActive = false;
@@ -100,18 +152,21 @@ namespace WindowCallbacks
                 return;
             }
 
-            const Scene::InteractionTarget target = Scene::InteractWithTarget(
-                Movement::GetCameraPosition(),
-                Movement::GetCameraFront(),
-                2.5f * PlayerHitbox::Get().radii.y,
-                button == GLFW_MOUSE_BUTTON_LEFT);
+            const Scene::InteractionTarget target =
+                Scene::InteractWithTarget(
+                    Movement::GetCameraPosition(),
+                    Movement::GetCameraFront(),
+                    2.5f * PlayerHitbox::Get().radii.y,
+                    button == GLFW_MOUSE_BUTTON_LEFT);
 
-            if (target == Scene::InteractionTarget::ComputerScreen && context != nullptr)
+            if (target == Scene::InteractionTarget::ComputerScreen &&
+                context != nullptr)
             {
                 context->securityCameraActive = true;
                 Movement::SetMouseLookEnabled(false);
             }
-            else if (target == Scene::InteractionTarget::Door && context != nullptr)
+            else if (target == Scene::InteractionTarget::Door &&
+                     context != nullptr)
             {
                 context->shadowMapsDirty = true;
             }
