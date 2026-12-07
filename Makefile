@@ -14,16 +14,17 @@ endif
 SOURCES := $(wildcard src/*.c src/*.cpp)
 HEADERS := $(wildcard include/*.h include/*.hpp)
 
-.PHONY: all clean run
+.PHONY: all configure clean run
 
-all: $(TARGET)
-
-$(TARGET): CMakeLists.txt CMakePresets.json $(SOURCES) $(HEADERS)
-	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
+all: configure
 	cmake --build $(BUILD_DIR)
+
+configure: CMakeLists.txt CMakePresets.json $(SOURCES) $(HEADERS)
+	cmake -E rm -rf $(BUILD_DIR)
+	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
 
 clean:
 	cmake -E rm -rf $(BUILD_DIR) bin/Linux bin/macOS bin/Debug bin/Release bin/RelWithDebInfo
 
-run: $(TARGET)
+run: configure
 	cmake --build $(BUILD_DIR) --target run

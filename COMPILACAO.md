@@ -122,19 +122,29 @@ no VSCode. Se você abrir o diretório deste projeto no VSCode,
 automaticamente será sugerida a instalação destas extensões (pois
 estão listadas no arquivo ".vscode/extensions.json").
 
-5) Abra as configurações da extensão cmake-tools (Ctrl-Shift-P e
-busque por "CMake: Open CMake Tools Extension Settings"), e adicione o
-caminho de instalação do GCC na opção de configuração "additionalCompilerSearchDirs".
+5) Garanta que a pasta `bin` do MinGW (a que contém `gcc.exe`,
+`g++.exe` e `mingw32-make.exe`) esteja no `PATH` do Windows. Por exemplo,
+uma instalação MSYS2 UCRT64 normalmente usa `C:\msys64\ucrt64\bin`.
+Feche e reabra o VSCode depois de alterar o `PATH`.
 
-Por exemplo, se você quiser utilizar o compilador MinGW que vem junto
-com o Code::Blocks, pode preencher o diretório como
-"C:\Program Files\CodeBlocks\MinGW\bin" (verifique se este é o local
-de instalação do seu Code::Blocks).
+6) Abra o projeto no VSCode. O workspace seleciona automaticamente o
+preset MinGW e configura o projeto ao abrir. Depois disso, basta clicar
+no botão "Play" da barra inferior do VSCode: o CMake Tools compila o
+alvo `main` antes de executá-lo.
 
-6) Clique no botão de "Play" na barra inferior do VSCode para compilar
-e executar o projeto. Na primeira compilação, a extensão do CMake para
-o VSCode irá perguntar qual compilador você quer utilizar. Selecione
-da lista o compilador GCC que você instalou com o MSYS/MinGW.
+Para depurar, escolha a configuração "Run & Debug (MinGW/GDB)". Se você
+preferir Visual Studio 2022, selecione o preset `windows-vs2022` e a
+configuração "Run & Debug (MSVC)" em vez do padrão MinGW.
+
+Também é possível compilar pelo terminal:
+
+```powershell
+cmake --preset windows-mingw
+cmake --build --preset windows-mingw-build
+```
+
+Para Visual Studio 2022, substitua `windows-mingw` por `windows-vs2022`
+e `windows-mingw-build` por `windows-vs2022-build`.
 
 Veja mais instruções de uso do CMake no VSCode em:
 

@@ -60,6 +60,8 @@ std::string ProjectPath(const std::string& relativePath)
     return std::string(PROJECT_ROOT) + "/" + relativePath;
 }
 
+#include "movement.h"
+#include "player_hitbox.h"
 // Estrutura que representa um modelo geométrico carregado a partir de um
 // arquivo ".obj". Veja https://en.wikipedia.org/wiki/Wavefront_.obj_file .
 struct ObjModel
@@ -172,10 +174,7 @@ void TextRendering_ShowFramesPerSecond(GLFWwindow* window);
 // usuário. Veja mais comentários nas definições das mesmas, abaixo.
 void FramebufferSizeCallback(GLFWwindow* window, int width, int height);
 void ErrorCallback(int error, const char* description);
-void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mode);
-void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
-void CursorPosCallback(GLFWwindow* window, double xpos, double ypos);
-void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
+void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
 
 // Definimos uma estrutura que armazenará dados necessários para renderizar
 // cada objeto da cena virtual.
@@ -211,33 +210,6 @@ std::stack<glm::mat4>  g_MatrixStack;
 float g_ScreenRatio = 1.0f;
 
 // Ângulos de Euler que controlam a rotação de um dos cubos da cena virtual
-float g_AngleX = 0.0f;
-float g_AngleY = 0.0f;
-float g_AngleZ = 0.0f;
-#define STARTING_POINT glm::vec3(6.372, 1.480, -3.129) // Ponto inicial da câmera
-bool g_RightMouseButtonPressed = false; // Análogo para botão direito do mouse
-bool g_MiddleMouseButtonPressed = false; // Análogo para botão do meio do mouse
-
-// A orientação da câmera é controlada pelo mouse; a posição inicial é definida abaixo.
-float g_CameraTheta = 0.0f; // Ângulo horizontal
-float g_CameraPhi = 0.0f;   // Ângulo vertical
-float g_CameraDistance = 3.5f; // Zoom da projeção ortográfica
-glm::vec3 g_CameraPosition = STARTING_POINT;
-
-// Variáveis que controlam rotação do antebraço
-float g_ForearmAngleZ = 0.0f;
-float g_ForearmAngleX = 0.0f;
-
-// Variáveis que controlam translação do torso
-float g_TorsoPositionX = 0.0f;
-float g_TorsoPositionY = 0.0f;
-
-// Variável que controla o tipo de projeção utilizada: perspectiva ou ortográfica.
-bool g_UsePerspectiveProjection = true;
-
-// Variável que controla se o texto informativo será mostrado na tela.
-bool g_ShowInfoText = true;
-
 // Variáveis que definem um programa de GPU (shaders). Veja função LoadShadersFromFiles().
 GLuint g_GpuProgramID = 0;
 GLint g_model_uniform;
@@ -295,22 +267,6 @@ constexpr int SPHERE = 0;
 constexpr int TEXTURED = 5;
 constexpr int MATERIAL_COLOR = 6;
 
-
-glm::vec3 GetCameraFront()
-{
-    const float cosPhi = std::cos(g_CameraPhi);
-    return glm::normalize(glm::vec3(
-        cosPhi * std::sin(g_CameraTheta),
-        std::sin(g_CameraPhi),
-        -cosPhi * std::cos(g_CameraTheta)
-    ));
-}
-
-void PrintCameraPosition()
-{
-    printf("Camera position: (%.3f, %.3f, %.3f)\n",
-        g_CameraPosition.x, g_CameraPosition.y, g_CameraPosition.z);
-}
 
 void PrintVirtualObjectPosition(const char* objectName)
 {
@@ -425,6 +381,62 @@ void DrawObjectsFromTheScene(
     glBindTexture(GL_TEXTURE_2D, sceneObject.emissive_texture_id);
     glUniform1i(g_shadow_receiver_uniform, sceneObject.opacity >= 1.0f ? 1 : 0);
     DrawVirtualObject(objectName.c_str());
+}
+
+void DrawPlayerHitbox()
+{
+    if (!PlayerHitbox::IsVisible())
+        return;
+
+    const PlayerHitbox::EllipsoidShape& shape = PlayerHitbox::Get();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glUniform1i(g_object_id_uniform, MATERIAL_COLOR);
+    glUniform3f(g_material_color_uniform, 0.1f, 0.9f, 0.25f);
+    glUniform3f(g_material_specular_uniform, 0.0f, 0.0f, 0.0f);
+    glUniform1f(g_shininess_uniform, 1.0f);
+    glUniform1f(g_opacity_uniform, 0.45f);
+    glUniform4f(g_bbox_min_uniform, -1.0f, -1.0f, -1.0f, 1.0f);
+    glUniform4f(g_bbox_max_uniform, 1.0f, 1.0f, 1.0f, 1.0f);
+    glBindVertexArray(PlayerHitbox::GetVertexArray());
+    const glm::mat4 model =
+        Matrix_Translate(shape.center.x, shape.center.y, shape.center.z) *
+        Matrix_Scale(shape.radii.x, shape.radii.y, shape.radii.z);
+    glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
+    glDrawArrays(GL_TRIANGLES, 0, PlayerHitbox::GetVertexCount());
+
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+}
+
+void DrawPlayerHitbox()
+{
+    if (!PlayerHitbox::IsVisible())
+        return;
+
+    const PlayerHitbox::EllipsoidShape& shape = PlayerHitbox::Get();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glUniform1i(g_object_id_uniform, MATERIAL_COLOR);
+    glUniform3f(g_material_color_uniform, 0.1f, 0.9f, 0.25f);
+    glUniform3f(g_material_specular_uniform, 0.0f, 0.0f, 0.0f);
+    glUniform1f(g_shininess_uniform, 1.0f);
+    glUniform1f(g_opacity_uniform, 0.45f);
+    glUniform4f(g_bbox_min_uniform, -1.0f, -1.0f, -1.0f, 1.0f);
+    glUniform4f(g_bbox_max_uniform, 1.0f, 1.0f, 1.0f, 1.0f);
+    glBindVertexArray(PlayerHitbox::GetVertexArray());
+    const glm::mat4 model =
+        Matrix_Translate(shape.center.x, shape.center.y, shape.center.z) *
+        Matrix_Scale(shape.radii.x, shape.radii.y, shape.radii.z);
+    glUniformMatrix4fv(g_model_uniform, 1, GL_FALSE, glm::value_ptr(model));
+    glDrawArrays(GL_TRIANGLES, 0, PlayerHitbox::GetVertexCount());
+
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
 }
 
 void CreateDirectLightShadowMaps()
@@ -719,11 +731,11 @@ int main(int argc, char* argv[])
     // pressionar alguma tecla do teclado ...
     glfwSetKeyCallback(window, KeyCallback);
     // ... ou clicar os botões do mouse ...
-    glfwSetMouseButtonCallback(window, MouseButtonCallback);
+    glfwSetMouseButtonCallback(window, Movement::MouseButtonCallback);
     // ... ou movimentar o cursor do mouse em cima da janela ...
-    glfwSetCursorPosCallback(window, CursorPosCallback);
+    glfwSetCursorPosCallback(window, Movement::CursorPosCallback);
     // ... ou rolar a "rodinha" do mouse.
-    glfwSetScrollCallback(window, ScrollCallback);
+    glfwSetScrollCallback(window, Movement::ScrollCallback);
 
     // Indicamos que as chamadas OpenGL deverão renderizar nesta janela
     glfwMakeContextCurrent(window);
@@ -731,6 +743,8 @@ int main(int argc, char* argv[])
     // Carregamento de todas funções definidas por OpenGL 3.3, utilizando a
     // biblioteca GLAD.
     gladLoadGLLoader((GLADloadproc) glfwGetProcAddress);
+    PlayerHitbox::Initialize();
+    PlayerHitbox::Update(Movement::GetCameraPosition());
 
     // Definimos a função de callback que será chamada sempre que a janela for
     // redimensionada, por consequência alterando o tamanho do "framebuffer"
@@ -819,7 +833,8 @@ int main(int argc, char* argv[])
     CreateDirectLightShadowMaps();
     const SceneObject& yardGrass = g_VirtualScene.at("Grass");
     const float cementStartZ =
-        FindNearFloorEdgeZ(architecturemodel, "Cement", g_CameraPosition.z);
+        FindNearFloorEdgeZ(
+            architecturemodel, "Cement", Movement::GetCameraPosition().z);
     const float yardGrassBoundaryX = yardGrass.bbox_min.x;
     PrintVirtualObjectPosition("NPC_starting_point_corridor");
     PrintVirtualObjectPosition("NPC_endpoint");
@@ -853,31 +868,10 @@ int main(int argc, char* argv[])
         const float deltaTime = std::min(currentFrameTime - previousFrameTime, 0.1f);
         previousFrameTime = currentFrameTime;
 
-        const glm::vec3 cameraFront = GetCameraFront();
-        const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
-        const glm::vec3 movementForward = glm::normalize(
-            glm::vec3(cameraFront.x, 0.0f, cameraFront.z));
-        const glm::vec3 cameraRight = glm::normalize(
-            glm::cross(movementForward, worldUp));
-        glm::vec3 movement(0.0f);
-        const float movementSpeed = 3.0f;
-
-        // Consultamos as teclas a cada frame para não depender da repetição do teclado.
-        if (glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS)
-            movement += movementForward;
-        if (glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS)
-            movement -= movementForward;
-        if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
-            movement += cameraRight;
-        if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
-            movement -= cameraRight;
-        if(glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
-            movement += worldUp;
-        if(glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
-            movement -= worldUp;
-
-        if (glm::length(movement) > 0.0f)
-            g_CameraPosition += glm::normalize(movement) * movementSpeed * deltaTime;
+        Movement::UpdateCamera(window, deltaTime);
+        const glm::vec3 cameraPosition = Movement::GetCameraPosition();
+        PlayerHitbox::Update(cameraPosition);
+        const glm::vec3 cameraFront = Movement::GetCameraFront();
 
         // Aqui executamos as operações de renderização
 
@@ -907,7 +901,7 @@ int main(int argc, char* argv[])
         // Computamos a matriz "View" utilizando os parâmetros da câmera para
         // definir o sistema de coordenadas da câmera.  Veja slides 2-14, 184-190 e 236-242 do documento Aula_08_Sistemas_de_Coordenadas.pdf.
         glm::mat4 view = glm::lookAt(
-            g_CameraPosition, g_CameraPosition + cameraFront, cameraUp);
+            cameraPosition, cameraPosition + cameraFront, cameraUp);
 
         // Agora computamos a matriz de Projeção.
         glm::mat4 projection;
@@ -917,7 +911,7 @@ int main(int argc, char* argv[])
         float nearplane = -0.1f;  // Posição do "near plane"
         float farplane  = -100.0f; // Posição do "far plane"
 
-        if (g_UsePerspectiveProjection)
+        if (Movement::UsesPerspectiveProjection())
         {
             // Projeção Perspectiva.
             // Para definição do field of view (FOV), veja slides 205-215 do documento Aula_09_Projecoes.pdf.
@@ -930,8 +924,8 @@ int main(int argc, char* argv[])
             // Para definição dos valores l, r, b, t ("left", "right", "bottom", "top"),
             // PARA PROJEÇÃO ORTOGRÁFICA veja slides 219-224 do documento Aula_09_Projecoes.pdf.
             // Para simular um "zoom" ortográfico, computamos o valor de "t"
-            // utilizando a variável g_CameraDistance.
-            float t = 1.5f*g_CameraDistance/2.5f;
+            // utilizando o valor de distância armazenado pelo módulo de movimento.
+            float t = 1.5f*Movement::GetCameraDistance()/2.5f;
             float b = -t;
             float r = t*g_ScreenRatio;
             float l = -r;
@@ -1021,6 +1015,8 @@ int main(int argc, char* argv[])
             glDepthMask(GL_TRUE);
             glDisable(GL_BLEND);
         }
+
+        DrawPlayerHitbox();
 
         // Imprimimos na tela os ângulos de Euler que controlam a rotação do
         // terceiro cubo.
@@ -1418,6 +1414,7 @@ void BuildTrianglesAndAddToVirtualScene(
             {
                 assert(model->shapes[shape].mesh.num_face_vertices[triangle] == 3);
 
+                glm::vec3 triangleVertices[3];
                 for (size_t vertex = 0; vertex < 3; ++vertex)
                 {
                     tinyobj::index_t idx = model->shapes[shape].mesh.indices[3*triangle + vertex];
@@ -1426,6 +1423,7 @@ void BuildTrianglesAndAddToVirtualScene(
                     const float vx = model->attrib.vertices[3*idx.vertex_index + 0];
                     const float vy = model->attrib.vertices[3*idx.vertex_index + 1];
                     const float vz = model->attrib.vertices[3*idx.vertex_index + 2];
+                    triangleVertices[vertex] = glm::vec3(vx, vy, vz);
                     model_coefficients.push_back(vx);
                     model_coefficients.push_back(vy);
                     model_coefficients.push_back(vz);
@@ -1457,6 +1455,11 @@ void BuildTrianglesAndAddToVirtualScene(
                         texture_coefficients.push_back(v);
                     }
                 }
+                Movement::RegisterCollisionTriangle(
+                    model->shapes[shape].name,
+                    triangleVertices[0],
+                    triangleVertices[1],
+                    triangleVertices[2]);
             }
 
             if (indices.size() == first_index)
@@ -1470,6 +1473,8 @@ void BuildTrianglesAndAddToVirtualScene(
             theobject.vertex_array_object_id = vertex_array_object_id;
             theobject.bbox_min = bbox_min;
             theobject.bbox_max = bbox_max;
+            Movement::RegisterCollisionBounds(
+                theobject.name, bbox_min, bbox_max);
             theobject.texture_id = materialId >= 0 &&
                 static_cast<size_t>(materialId) < materialTextures.size()
                 ? materialTextures[materialId].diffuse
@@ -1733,180 +1738,13 @@ void FramebufferSizeCallback(GLFWwindow* window, int width, int height)
     g_ScreenRatio = (float)width / height;
 }
 
-// Variáveis globais que armazenam a última posição do cursor do mouse, para
-// que possamos calcular quanto que o mouse se movimentou entre dois instantes
-// de tempo. Utilizadas no callback CursorPosCallback() abaixo.
-double g_LastCursorPosX, g_LastCursorPosY;
-bool g_CursorPositionInitialized = false;
-
-// Função callback chamada sempre que o usuário aperta algum dos botões do mouse
-void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
+// Definição da função que será chamada sempre que o usuário pressionar alguma tecla.
+void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
-    if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS)
-    {
-        // Se o usuário pressionou o botão esquerdo do mouse, guardamos a
-        // posição atual do cursor nas variáveis g_LastCursorPosX e
-        // g_LastCursorPosY.  Também, setamos a variável
-        // g_RightMouseButtonPressed como true, para saber que o usuário está
-        // com o botão esquerdo pressionado.
-        glfwGetCursorPos(window, &g_LastCursorPosX, &g_LastCursorPosY);
-        g_CursorPositionInitialized = true;
-        g_RightMouseButtonPressed = true;
-    }
-    if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_RELEASE)
-    {
-        // Quando o usuário soltar o botão esquerdo do mouse, atualizamos a
-        // variável abaixo para false.
-        g_RightMouseButtonPressed = false;
-    }
-    if (button == GLFW_MOUSE_BUTTON_MIDDLE && action == GLFW_PRESS)
-    {
-        // Se o usuário pressionou o botão esquerdo do mouse, guardamos a
-        // posição atual do cursor nas variáveis g_LastCursorPosX e
-        // g_LastCursorPosY.  Também, setamos a variável
-        // g_MiddleMouseButtonPressed como true, para saber que o usuário está
-        // com o botão esquerdo pressionado.
-        glfwGetCursorPos(window, &g_LastCursorPosX, &g_LastCursorPosY);
-        g_CursorPositionInitialized = true;
-        g_MiddleMouseButtonPressed = true;
-    }
-    if (button == GLFW_MOUSE_BUTTON_MIDDLE && action == GLFW_RELEASE)
-    {
-        // Quando o usuário soltar o botão esquerdo do mouse, atualizamos a
-        // variável abaixo para false.
-        g_MiddleMouseButtonPressed = false;
-    }
-}
+    Movement::KeyCallback(window, key, scancode, action, mods);
 
-// Função callback chamada sempre que o usuário movimentar o cursor do mouse em
-// cima da janela OpenGL.
-void CursorPosCallback(GLFWwindow* window, double xpos, double ypos)
-{
-    if (!g_CursorPositionInitialized)
-    {
-        g_LastCursorPosX = xpos;
-        g_LastCursorPosY = ypos;
-        g_CursorPositionInitialized = true;
-        return;
-    }
-
-    const float dx = static_cast<float>(xpos - g_LastCursorPosX);
-    const float dy = static_cast<float>(ypos - g_LastCursorPosY);
-
-    if (!g_RightMouseButtonPressed && !g_MiddleMouseButtonPressed)
-    {
-        g_CameraTheta += 0.01f*dx;
-        g_CameraPhi   -= 0.01f*dy;
-
-        float phimax = 3.141592f/2 - 0.01f;
-        float phimin = -phimax;
-
-        if (g_CameraPhi > phimax)
-            g_CameraPhi = phimax;
-
-        if (g_CameraPhi < phimin)
-            g_CameraPhi = phimin;
-    }
-
-    if (g_RightMouseButtonPressed)
-    {
-        g_ForearmAngleZ -= 0.01f*dx;
-        g_ForearmAngleX += 0.01f*dy;
-    }
-
-    if (g_MiddleMouseButtonPressed)
-    {
-        g_TorsoPositionX += 0.01f*dx;
-        g_TorsoPositionY -= 0.01f*dy;
-    }
-
-    g_LastCursorPosX = xpos;
-    g_LastCursorPosY = ypos;
-}
-
-// Função callback chamada sempre que o usuário movimenta a "rodinha" do mouse.
-void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
-{
-    if (g_UsePerspectiveProjection)
-    {
-        g_CameraPosition += GetCameraFront() * (0.1f * static_cast<float>(yoffset));
-    }
-    else
-    {
-        g_CameraDistance -= 0.1f * static_cast<float>(yoffset);
-        const float verysmallnumber = std::numeric_limits<float>::epsilon();
-        if (g_CameraDistance < verysmallnumber)
-            g_CameraDistance = verysmallnumber;
-    }
-}
-
-void Correcao_KeyCallback(int key, int action, int mod);
-
-// Definição da função que será chamada sempre que o usuário pressionar alguma
-// tecla do teclado. Veja http://www.glfw.org/docs/latest/input_guide.html#input_key
-void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mod)
-{
-    // =======================
-    // Não modifique esta chamada! Ela é utilizada para correção automatizada dos
-    // laboratórios. Deve ser sempre o primeiro comando desta função KeyCallback().
-    Correcao_KeyCallback(key, action, mod);
-    // =======================
-
-    // Se o usuário pressionar a tecla ESC, fechamos a janela.
-    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-        glfwSetWindowShouldClose(window, GL_TRUE);
-
-    // O código abaixo implementa a seguinte lógica:
-    //   Se apertar tecla X       então g_AngleX += delta;
-    //   Se apertar tecla shift+X então g_AngleX -= delta;
-    //   Se apertar tecla Y       então g_AngleY += delta;
-    //   Se apertar tecla shift+Y então g_AngleY -= delta;
-    //   Se apertar tecla Z       então g_AngleZ += delta;
-    //   Se apertar tecla shift+Z então g_AngleZ -= delta;
-
-    // if (key == GLFW_KEY_X && action == GLFW_PRESS)
-    // {
-    //     g_AngleX += (mod & GLFW_MOD_SHIFT) ? -delta : delta;
-    // }
-
-    // if (key == GLFW_KEY_Y && action == GLFW_PRESS)
-    // {
-    //     g_AngleY += (mod & GLFW_MOD_SHIFT) ? -delta : delta;
-    // }
-    // if (key == GLFW_KEY_Z && action == GLFW_PRESS)
-    // {
-    //     g_AngleZ += (mod & GLFW_MOD_SHIFT) ? -delta : delta;
-    // }
-
-    // Se o usuário apertar a tecla espaço, resetamos os ângulos de Euler para zero.
-    if (key == GLFW_KEY_SPACE && action == GLFW_PRESS)
-    {
-        g_AngleX = 0.0f;
-        g_AngleY = 0.0f;
-        g_AngleZ = 0.0f;
-        g_ForearmAngleX = 0.0f;
-        g_ForearmAngleZ = 0.0f;
-        g_TorsoPositionX = 0.0f;
-        g_TorsoPositionY = 0.0f;
-    }
-
-    // Se o usuário apertar a tecla P, utilizamos projeção perspectiva.
-    if (key == GLFW_KEY_P && action == GLFW_PRESS)
-    {
-        g_UsePerspectiveProjection = true;
-    }
-
-    // Se o usuário apertar a tecla O, utilizamos projeção ortográfica.
-    if (key == GLFW_KEY_O && action == GLFW_PRESS)
-    {
-        g_UsePerspectiveProjection = false;
-    }
-
-    // Se o usuário apertar a tecla H, fazemos um "toggle" do texto informativo mostrado na tela.
-    if (key == GLFW_KEY_H && action == GLFW_PRESS)
-    {
-        g_ShowInfoText = !g_ShowInfoText;
-    }
+    if (key == GLFW_KEY_B && action == GLFW_PRESS)
+        PlayerHitbox::ToggleVisibility();
 
     // Se o usuário apertar a tecla R, recarregamos os shaders dos arquivos "shader_fragment.glsl" e "shader_vertex.glsl".
     if (key == GLFW_KEY_R && action == GLFW_PRESS)
@@ -1935,7 +1773,7 @@ void TextRendering_ShowModelViewProjection(
     glm::vec4 p_model
 )
 {
-    if ( !g_ShowInfoText )
+    if (!Movement::ShowsInfoText())
         return;
 
     glm::vec4 p_world = model*p_model;
@@ -1989,13 +1827,15 @@ void TextRendering_ShowModelViewProjection(
 // g_AngleX, g_AngleY, e g_AngleZ.
 void TextRendering_ShowEulerAngles(GLFWwindow* window)
 {
-    if ( !g_ShowInfoText )
+    if (!Movement::ShowsInfoText())
         return;
 
     float pad = TextRendering_LineHeight(window);
 
     char buffer[80];
-    snprintf(buffer, 80, "Euler Angles rotation matrix = Z(%.2f)*Y(%.2f)*X(%.2f)\n", g_AngleZ, g_AngleY, g_AngleX);
+    float angleX, angleY, angleZ;
+    Movement::GetEulerAngles(angleX, angleY, angleZ);
+    snprintf(buffer, 80, "Euler Angles rotation matrix = Z(%.2f)*Y(%.2f)*X(%.2f)\n", angleZ, angleY, angleX);
 
     TextRendering_PrintString(window, buffer, -1.0f+pad/10, -1.0f+2*pad/10, 1.0f);
 }
@@ -2003,13 +1843,13 @@ void TextRendering_ShowEulerAngles(GLFWwindow* window)
 // Escrevemos na tela qual matriz de projeção está sendo utilizada.
 void TextRendering_ShowProjection(GLFWwindow* window)
 {
-    if ( !g_ShowInfoText )
+    if (!Movement::ShowsInfoText())
         return;
 
     float lineheight = TextRendering_LineHeight(window);
     float charwidth = TextRendering_CharWidth(window);
 
-    if ( g_UsePerspectiveProjection )
+    if (Movement::UsesPerspectiveProjection())
         TextRendering_PrintString(window, "Perspective", 1.0f-13*charwidth, -1.0f+2*lineheight/10, 1.0f);
     else
         TextRendering_PrintString(window, "Orthographic", 1.0f-13*charwidth, -1.0f+2*lineheight/10, 1.0f);
@@ -2019,7 +1859,7 @@ void TextRendering_ShowProjection(GLFWwindow* window)
 // second).
 void TextRendering_ShowFramesPerSecond(GLFWwindow* window)
 {
-    if ( !g_ShowInfoText )
+    if (!Movement::ShowsInfoText())
         return;
 
     // Variáveis estáticas (static) mantém seus valores entre chamadas

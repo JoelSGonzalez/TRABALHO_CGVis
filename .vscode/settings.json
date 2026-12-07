@@ -1,4 +1,6 @@
 {
     "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
-    "cmake.configurePreset": "default-config"
+    "cmake.configureOnOpen": true,
+    "cmake.configurePreset": "windows-mingw",
+    "cmake.buildBeforeRun": true
 }

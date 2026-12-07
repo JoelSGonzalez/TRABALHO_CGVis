@@ -13,6 +13,8 @@ project(LAB_FCG VERSION 1.0.0)
 set(SOURCES
   src/main.cpp
   src/correcao.cpp
+  src/movement.cpp
+  src/player_hitbox.cpp
   src/textrendering.cpp
   src/tiny_obj_loader.cpp
   src/stb_image.cpp
@@ -28,8 +30,6 @@ if(WIN32)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG   "${PROJECT_SOURCE_DIR}/bin/Debug")
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PROJECT_SOURCE_DIR}/bin/Release")
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${PROJECT_SOURCE_DIR}/bin/RelWithDebInfo")
-elseif(APPLE)
-  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/macOS")
 elseif(UNIX)
   set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/Linux")
 endif()
@@ -65,6 +65,13 @@ add_executable(${EXECUTABLE_NAME} ${SOURCES})
 target_include_directories(${EXECUTABLE_NAME} BEFORE PRIVATE ${PROJECT_SOURCE_DIR}/include)
 file(TO_CMAKE_PATH "${PROJECT_SOURCE_DIR}" PROJECT_ROOT_PATH)
 target_compile_definitions(${EXECUTABLE_NAME} PRIVATE PROJECT_ROOT="${PROJECT_ROOT_PATH}")
+
+add_custom_target(run
+  COMMAND $<TARGET_FILE:${EXECUTABLE_NAME}>
+  WORKING_DIRECTORY $<TARGET_FILE_DIR:${EXECUTABLE_NAME}>
+  DEPENDS ${EXECUTABLE_NAME}
+  USES_TERMINAL
+)
 
 add_custom_target(run
   COMMAND $<TARGET_FILE:${EXECUTABLE_NAME}>
@@ -119,6 +126,8 @@ if(WIN32)
   target_link_libraries(${EXECUTABLE_NAME} ${LIBGLFW} gdi32 opengl32)
 
 elseif(APPLE)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_SOURCE_DIR}/bin/macOS")
+
   find_package(OpenGL REQUIRED)
   execute_process(
     COMMAND brew --prefix
@@ -131,7 +140,10 @@ elseif(APPLE)
   endif()
   find_package(glfw3 REQUIRED)
   target_compile_options(${EXECUTABLE_NAME} PRIVATE -Wall -Wno-unused-function)
-  target_link_libraries(${EXECUTABLE_NAME} OpenGL::GL glfw)
+  target_link_libraries(${EXECUTABLE_NAME}
+    OpenGL::GL
+    glfw
+  )
 
 elseif(UNIX)
 
