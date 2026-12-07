@@ -1,6 +1,7 @@
 #include "npc.h"
 
 #include "npc_path.h"
+#include "player_hitbox.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +18,6 @@ namespace
     constexpr bool NPC_SPHERES_ENABLED = true;
     constexpr float NPC_SPHERE_SPEED = 2.25f;
     constexpr float NPC_SPHERE_WAIT_SECONDS = 3.0f;
-    constexpr float NPC_SPHERE_RADIUS = 0.16f;
     constexpr int NPC_SPHERE_STACKS = 14;
     constexpr int NPC_SPHERE_SLICES = 20;
 
@@ -370,7 +370,8 @@ namespace
 
     void DrawSphere()
     {
-        if (g_Sphere.state == SphereState::Unloaded)
+        PlayerHitbox::EllipsoidShape hitbox;
+        if (!NPC::GetHitbox(hitbox))
             return;
 
         glUniform1i(
@@ -388,13 +389,9 @@ namespace
         glUniform1i(g_RenderContext.shadowReceiverUniform, 0);
         glUniform1f(g_RenderContext.fogDensityUniform, 0.0f);
 
-        const glm::vec3 center =
-            g_Sphere.position + glm::vec3(0.0f, NPC_SPHERE_RADIUS, 0.0f);
         glm::mat4 model(1.0f);
-        model = glm::translate(model, center);
-        model = glm::scale(
-            model,
-            glm::vec3(NPC_SPHERE_RADIUS));
+        model = glm::translate(model, hitbox.center);
+        model = glm::scale(model, hitbox.radii);
         glUniformMatrix4fv(
             g_RenderContext.modelUniform, 1, GL_FALSE, glm::value_ptr(model));
         glBindVertexArray(g_SphereVertexArray);
@@ -435,6 +432,20 @@ namespace NPC
         DrawPaths();
         if (NPC_SPHERES_ENABLED)
             DrawSphere();
+    }
+
+    bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox)
+    {
+        if (!NPC_SPHERES_ENABLED ||
+            g_Sphere.state == SphereState::Unloaded)
+        {
+            return false;
+        }
+
+        hitbox.radii = PlayerHitbox::Get().radii;
+        hitbox.center =
+            g_Sphere.position + glm::vec3(0.0f, hitbox.radii.y, 0.0f);
+        return true;
     }
 
     void TogglePathVisibility()

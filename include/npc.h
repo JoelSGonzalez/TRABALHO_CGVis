@@ -4,6 +4,8 @@
 #include <glad/glad.h>
 #include <glm/vec3.hpp>
 
+#include "player_hitbox.h"
+
 namespace NPC
 {
     struct RenderContext
@@ -30,6 +32,7 @@ namespace NPC
         const RenderContext& renderContext);
     void Update(float deltaTime);
     void Draw();
+    bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
     void TogglePathVisibility();
 }
 

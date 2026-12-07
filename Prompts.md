@@ -58,3 +58,4 @@
 
  - resolve warnings
  - compartimentalize the methods in main.cpp to different files each with its own function/purpose/responsability well define
+ - hide the cubes used to define the paths

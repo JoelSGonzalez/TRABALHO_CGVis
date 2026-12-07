@@ -1,4 +1,5 @@
 #include "movement.h"
+#include "npc.h"
 #include "player_hitbox.h"
 
 #include <algorithm>
@@ -118,6 +119,18 @@ namespace
             const glm::vec3 c = (triangle.c - center) / g_PlayerRadii;
             const glm::vec3 closest = ClosestPointOnTriangle(glm::vec3(0.0f), a, b, c);
             if (glm::dot(closest, closest) <= 1.0f)
+                return true;
+        }
+
+        PlayerHitbox::EllipsoidShape npcHitbox;
+        if (NPC::GetHitbox(npcHitbox))
+        {
+            // The identical, axis-aligned ellipsoids overlap within their summed radii.
+            const glm::vec3 combinedRadii =
+                g_PlayerRadii + npcHitbox.radii;
+            const glm::vec3 normalizedDistance =
+                (center - npcHitbox.center) / combinedRadii;
+            if (glm::dot(normalizedDistance, normalizedDistance) <= 1.0f)
                 return true;
         }
         return false;

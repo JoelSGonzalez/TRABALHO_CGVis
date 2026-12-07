@@ -179,10 +179,10 @@ int main(int argc, char* argv[])
             std::min(currentFrameTime - previousFrameTime, 0.1f);
         previousFrameTime = currentFrameTime;
 
+        NPC::Update(deltaTime);
         Movement::UpdateCamera(window, deltaTime);
         const glm::vec3 cameraPosition = Movement::GetCameraPosition();
         PlayerHitbox::Update(cameraPosition);
-        NPC::Update(deltaTime);
         const glm::vec3 cameraFront = Movement::GetCameraFront();
 
         const float inverseGamma = 1.0f / 2.2f;

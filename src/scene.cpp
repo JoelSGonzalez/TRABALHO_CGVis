@@ -48,6 +48,13 @@ namespace Scene
 
         std::map<std::string, SceneObject> g_VirtualScene;
 
+        bool IsPathDefinitionObject(const SceneObject& object)
+        {
+            return object.name == "NPC_starting_point_yard" ||
+                object.name == "NPC_starting_point_corridor" ||
+                object.name == "NPC_endpoint";
+        }
+
         void ComputeNormals(ObjModel& model)
         {
             if (!model.attrib.normals.empty())
@@ -631,6 +638,8 @@ namespace Scene
         for (const auto& entry : g_VirtualScene)
         {
             const SceneObject& object = entry.second;
+            if (IsPathDefinitionObject(object))
+                continue;
             if (object.opacity < 1.0f)
             {
                 transparentObjects.push_back(entry.first);
@@ -683,7 +692,7 @@ namespace Scene
         for (const auto& entry : g_VirtualScene)
         {
             const SceneObject& object = entry.second;
-            if (object.opacity < 1.0f)
+            if (IsPathDefinitionObject(object) || object.opacity < 1.0f)
                 continue;
 
             glBindVertexArray(object.vertexArrayObjectId);
