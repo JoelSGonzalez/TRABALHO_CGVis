@@ -109,9 +109,7 @@ para colocar neste LEIAME.txt .
 2) Instale o compilador GCC no Windows seguindo as instruções em
 https://code.visualstudio.com/docs/cpp/config-mingw#_installing-the-mingww64-toolchain .
 
-Alternativamente, se você já possui o Code::Blocks instalado no seu PC
-(versão que inclui o MinGW), você pode utilizar o GCC que vem com esta
-instalação no passo 5.
+Use uma toolchain MinGW-w64 de 64 bits, por exemplo MSYS2 UCRT64.
 
 3) Instale o CMake seguindo as instruções em https://cmake.org/download/ .
 Alternativamente, você pode utilizar algum package manager do
@@ -122,8 +120,9 @@ no VSCode. Se você abrir o diretório deste projeto no VSCode,
 automaticamente será sugerida a instalação destas extensões (pois
 estão listadas no arquivo ".vscode/extensions.json").
 
-5) Garanta que a pasta `bin` do MinGW (a que contém `gcc.exe`,
-`g++.exe` e `mingw32-make.exe`) esteja no `PATH` do Windows. Por exemplo,
+5) Use um compilador MinGW-w64 de 64 bits. Garanta que a pasta `bin`
+que contém `gcc.exe`, `g++.exe` e `mingw32-make.exe` esteja no `PATH`
+do Windows e apareça antes de qualquer outra instalação MinGW. Por exemplo,
 uma instalação MSYS2 UCRT64 normalmente usa `C:\msys64\ucrt64\bin`.
 Feche e reabra o VSCode depois de alterar o `PATH`.
 

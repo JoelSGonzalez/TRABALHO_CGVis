@@ -1,6 +1,9 @@
 BUILD_DIR := build
+CMAKE_GENERATOR :=
 
 ifeq ($(OS),Windows_NT)
+BUILD_DIR := build-mingw
+CMAKE_GENERATOR := -G "MinGW Makefiles"
 TARGET := bin/Debug/main.exe
 else
 UNAME_S := $(shell uname -s 2>/dev/null)
@@ -20,8 +23,7 @@ all: configure
 	cmake --build $(BUILD_DIR)
 
 configure: CMakeLists.txt CMakePresets.json $(SOURCES) $(HEADERS)
-	cmake -E rm -rf $(BUILD_DIR)
-	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=Debug
+	cmake -S . -B $(BUILD_DIR) $(CMAKE_GENERATOR) -DCMAKE_BUILD_TYPE=Debug
 
 clean:
 	cmake -E rm -rf $(BUILD_DIR) bin/Linux bin/macOS bin/Debug bin/Release bin/RelWithDebInfo
