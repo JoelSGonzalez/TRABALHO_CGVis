@@ -851,6 +851,14 @@ int main(int argc, char* argv[])
                 outputHeight);
         }
         DebugDisplay::ShowKeyPressInfo(window, "Customer wait time: %.0f seconds", callbackContext.customerWaitDuration);
+        const NPC::CustomerCounters customerCounters =
+            NPC::GetCustomerCounters();
+        DebugDisplay::ShowCustomerCounters(
+            window,
+            customerCounters.goodNpcAccepted,
+            customerCounters.goodNpcRejected,
+            customerCounters.doppelgangerAccepted,
+            customerCounters.doppelgangerRejected);
         DebugDisplay::ShowFramesPerSecond(window);
         RenderCrosshairPrompt(
             window,

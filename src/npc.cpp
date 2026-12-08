@@ -65,6 +65,7 @@ namespace
     GLsizei g_SphereVertexCount = 0;
     size_t g_SelectedCustomerWaitIndex = 0;
     bool g_CustomerWaiting = false;
+    NPC::CustomerCounters g_CustomerCounters = {};
     std::vector<PathDrawRange> g_PathDrawRanges;
     std::vector<glm::vec3> g_RoutePoints[2];
     std::vector<float> g_RouteCumulativeDistances[2];
@@ -646,6 +647,7 @@ namespace NPC
         g_RenderContext = renderContext;
         g_PathsVisible = false;
         g_SelectedCustomerWaitIndex = 0;
+        g_CustomerCounters = {};
 
         InitializePathVisualization(yardStart, corridorStart, endpoint);
 
@@ -695,6 +697,11 @@ namespace NPC
         return true;
     }
 
+    CustomerCounters GetCustomerCounters()
+    {
+        return g_CustomerCounters;
+    }
+
     bool IsCustomerWaiting()
     {
         return g_CustomerWaiting &&
@@ -728,6 +735,21 @@ namespace NPC
     {
         if (!IsCustomerWaiting())
             return;
+
+        if (g_Sphere.type == CharacterType::GoodNpc)
+        {
+            if (accepted)
+                ++g_CustomerCounters.goodNpcAccepted;
+            else
+                ++g_CustomerCounters.goodNpcRejected;
+        }
+        else if (g_Sphere.type == CharacterType::Doppelganger)
+        {
+            if (accepted)
+                ++g_CustomerCounters.doppelgangerAccepted;
+            else
+                ++g_CustomerCounters.doppelgangerRejected;
+        }
 
         g_CustomerWaiting = false;
         g_Sphere.waitRemaining = 0.0f;

@@ -3,15 +3,15 @@
 ## General
 - [ ] Implement smoother spawns.
 - [x] Fix ground texture.
-- [ ] Add different NPC variations.
+- [x] Add different NPC variations.
 - [ ] Adjust NPC departure behavior:
   - [x] NPCs leave after interaction or a customer wait period.
   - [x] If the player doesn't interact within the wait period, the NPC is rejected and leaves.
   - [ ] Use this mechanic to help identify doppelgangers.
-- [ ] Add counters for real clients:
-  - [ ] Accepted clients.
-  - [ ] Rejected clients.
-- [ ] Add a counter for doppelgangers accepted.
+- [x] Add counters for real clients:
+  - [x] Accepted clients.
+  - [x] Rejected clients.
+- [x] Add a counter for doppelgangers accepted.
 - [ ] Implement monster NPC behavior:
   - [ ] Monster never leaves.
   - [ ] Monster locks the door.

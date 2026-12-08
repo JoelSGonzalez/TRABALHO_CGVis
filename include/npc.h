@@ -15,6 +15,14 @@ namespace NPC
         Monster
     };
 
+    struct CustomerCounters
+    {
+        unsigned int goodNpcAccepted;
+        unsigned int goodNpcRejected;
+        unsigned int doppelgangerAccepted;
+        unsigned int doppelgangerRejected;
+    };
+
     struct RenderContext
     {
         GLint modelUniform;
@@ -41,6 +49,7 @@ namespace NPC
     void Draw();
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
     bool GetCharacterType(CharacterType& type);
+    CustomerCounters GetCustomerCounters();
     void RenderInteractionTarget(GLint modelUniform);
 
     bool IsCustomerWaiting();

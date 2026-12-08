@@ -16,6 +16,12 @@ namespace DebugDisplay
     void ShowTestFeatureState(GLFWwindow* window, bool testFeaturesEnabled);
     void ShowFramesPerSecond(GLFWwindow* window);
     void ShowKeyPressInfo(GLFWwindow* window, const char* format, double value);
+    void ShowCustomerCounters(
+        GLFWwindow* window,
+        unsigned int goodNpcAccepted,
+        unsigned int goodNpcRejected,
+        unsigned int doppelgangerAccepted,
+        unsigned int doppelgangerRejected);
 }
 
 #endif

@@ -3,6 +3,7 @@
 #include "movement.h"
 #include "text_rendering.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include <glm/vec2.hpp>
@@ -195,6 +196,70 @@ namespace DebugDisplay
     PrintOverlayPanel(window, x - horizontalPadding, y - verticalPadding, 1.0f, y + lineHeight + verticalPadding);
     TextRendering_PrintString(window, text, x, y, 1.0f);
 }
+
+    void ShowCustomerCounters(
+        GLFWwindow* window,
+        unsigned int goodNpcAccepted,
+        unsigned int goodNpcRejected,
+        unsigned int doppelgangerAccepted,
+        unsigned int doppelgangerRejected)
+    {
+        char goodNpcText[96];
+        char doppelgangerText[96];
+        std::snprintf(
+            goodNpcText,
+            sizeof(goodNpcText),
+            "Good NPC  Accepted: %u  Rejected: %u",
+            goodNpcAccepted,
+            goodNpcRejected);
+        std::snprintf(
+            doppelgangerText,
+            sizeof(doppelgangerText),
+            "Doppelganger  Accepted: %u  Rejected: %u",
+            doppelgangerAccepted,
+            doppelgangerRejected);
+
+        const float textScale = 0.8f;
+        const float lineHeight =
+            TextRendering_LineHeight(window) * textScale;
+        const float charWidth = TextRendering_CharWidth(window);
+        const float horizontalPadding = charWidth;
+        const float verticalPadding = lineHeight * 0.15f;
+        const float x = -1.0f + horizontalPadding * 2.0f;
+        const float y = -1.0f + lineHeight * 0.2f;
+        const float goodNpcWidth =
+            TextRendering_StringWidth(window, goodNpcText, textScale);
+        const float doppelgangerWidth =
+            TextRendering_StringWidth(window, doppelgangerText, textScale);
+        const float textWidth = std::max(goodNpcWidth, doppelgangerWidth);
+
+        PrintOverlayPanel(
+            window,
+            x - horizontalPadding,
+            y - verticalPadding,
+            x + textWidth + horizontalPadding,
+            y + 2.0f * lineHeight + verticalPadding);
+        TextRendering_PrintStringColored(
+            window,
+            goodNpcText,
+            x,
+            y,
+            textScale,
+            0.0f,
+            0.4f,
+            0.0f,
+            1.0f);
+        TextRendering_PrintStringColored(
+            window,
+            doppelgangerText,
+            x,
+            y + lineHeight,
+            textScale,
+            0.55f,
+            0.4f,
+            0.0f,
+            1.0f);
+    }
 
     void ShowFramesPerSecond(GLFWwindow* window)
     {
