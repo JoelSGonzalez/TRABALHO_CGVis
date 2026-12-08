@@ -13,6 +13,7 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <random>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -71,6 +72,14 @@ namespace Scene
         std::map<std::string, std::vector<ObjectPlacement>>
             g_ObjectPlacements;
         std::map<std::string, glm::vec3> g_ObjectPivots;
+        std::map<std::string, size_t> g_SnackCounts;
+        std::map<std::string, Bounds> g_SnackSpaceBounds;
+        std::string g_HeldSnack;
+        constexpr size_t InitialSnackCount = 6;
+        constexpr size_t MaxSnackCount = InitialSnackCount;
+        constexpr size_t MaxSnackStackHeight = 3;
+        constexpr float SnackInstanceSpacingZ = 0.1f;
+        constexpr float SnackInstanceSpacingX = 0.21f;
         std::array<bool, 4> g_WindowOpenStates = {{
             false, false, false, false
         }};
@@ -291,6 +300,23 @@ namespace Scene
             return (minimum + maximum) * 0.5f;
         }
 
+        ObjectPlacement GetSnackPlacement(
+            const glm::vec3& initialCenter,
+            size_t instance)
+        {
+            glm::vec3 center = initialCenter;
+            center.x += static_cast<float>(
+                instance / MaxSnackStackHeight) * SnackInstanceSpacingX;
+            center.z += static_cast<float>(
+                instance % MaxSnackStackHeight) * SnackInstanceSpacingZ;
+            return ObjectPlacement{center, 0.0f};
+        }
+
+        bool IsSnackObject(const std::string& objectName)
+        {
+            return objectName.compare(0, 6, "Snack_") == 0;
+        }
+
         bool IsRepeatedInstanceCopy(const std::string& shapeName)
         {
             for (const auto& entry : g_ObjectPlacements)
@@ -395,6 +421,156 @@ namespace Scene
                 Movement::RegisterCollisionBounds(
                     object.name, bounds.min, bounds.max);
             }
+        }
+
+        std::mt19937& GetSnackRandomEngine()
+        {
+            static std::mt19937 engine{std::random_device{}()};
+            return engine;
+        }
+
+        bool RemoveRandomSnack()
+        {
+            size_t remainingSnackCount = 0;
+            for (const auto& snack : g_SnackCounts)
+                remainingSnackCount += snack.second;
+            if (remainingSnackCount == 0)
+                return false;
+
+            std::uniform_int_distribution<size_t> distribution(
+                0, remainingSnackCount - 1);
+            size_t selectedSnack = distribution(GetSnackRandomEngine());
+            for (auto& snack : g_SnackCounts)
+            {
+                if (selectedSnack >= snack.second)
+                {
+                    selectedSnack -= snack.second;
+                    continue;
+                }
+
+                const auto placements =
+                    g_ObjectPlacements.find(snack.first);
+                if (placements == g_ObjectPlacements.end() ||
+                    placements->second.size() != snack.second)
+                {
+                    throw std::runtime_error(
+                        "Snack count does not match its scene instances: " +
+                        snack.first);
+                }
+
+                placements->second.pop_back();
+                --snack.second;
+                return true;
+            }
+
+            throw std::runtime_error(
+                "Unable to select a snack from the remaining count.");
+        }
+
+        bool HasSnackCapacity()
+        {
+            for (const auto& snack : g_SnackCounts)
+            {
+                if (snack.second < MaxSnackCount)
+                    return true;
+            }
+            return false;
+        }
+
+        std::string GetLeastStockedSnack()
+        {
+            if (g_SnackCounts.empty())
+                return std::string();
+
+            size_t leastCount = std::numeric_limits<size_t>::max();
+            std::vector<std::string> candidates;
+            for (const auto& snack : g_SnackCounts)
+            {
+                if (snack.second >= MaxSnackCount)
+                    continue;
+
+                if (snack.second < leastCount)
+                {
+                    leastCount = snack.second;
+                    candidates.clear();
+                }
+                if (snack.second == leastCount)
+                    candidates.push_back(snack.first);
+            }
+
+            if (candidates.empty())
+                return std::string();
+
+            std::uniform_int_distribution<size_t> distribution(
+                0, candidates.size() - 1);
+            return candidates[distribution(GetSnackRandomEngine())];
+        }
+
+        bool PlaceHeldSnack()
+        {
+            if (g_HeldSnack.empty())
+                return false;
+
+            auto count = g_SnackCounts.find(g_HeldSnack);
+            auto placements = g_ObjectPlacements.find(g_HeldSnack);
+            auto pivot = g_ObjectPivots.find(g_HeldSnack);
+            if (count == g_SnackCounts.end() ||
+                placements == g_ObjectPlacements.end() ||
+                pivot == g_ObjectPivots.end() ||
+                placements->second.size() != count->second)
+            {
+                throw std::runtime_error(
+                    "Held snack does not have a valid scene placement: " +
+                    g_HeldSnack);
+            }
+            if (count->second >= MaxSnackCount)
+                return false;
+
+            bool foundObject = false;
+            for (const auto& entry : g_VirtualScene)
+            {
+                if (entry.second.name == g_HeldSnack)
+                {
+                    foundObject = true;
+                    break;
+                }
+            }
+            if (!foundObject)
+            {
+                throw std::runtime_error(
+                    "Cannot find held snack object: " + g_HeldSnack);
+            }
+
+            const ObjectPlacement placement =
+                GetSnackPlacement(pivot->second, count->second);
+            placements->second.push_back(placement);
+            ++count->second;
+
+            for (const auto& entry : g_VirtualScene)
+            {
+                const SceneObject& object = entry.second;
+                if (object.name != g_HeldSnack)
+                    continue;
+
+                const Bounds placementBounds = TransformBounds(
+                    object.bboxMin,
+                    object.bboxMax,
+                    GetObjectPlacementModel(placement, pivot->second));
+                auto snackBounds =
+                    g_SnackSpaceBounds.find(g_HeldSnack);
+                if (snackBounds == g_SnackSpaceBounds.end())
+                {
+                    g_SnackSpaceBounds.emplace(
+                        g_HeldSnack, placementBounds);
+                }
+                else
+                {
+                    IncludeBounds(snackBounds->second, placementBounds);
+                }
+            }
+
+            g_HeldSnack.clear();
+            return true;
         }
 
         void RefreshWindowCollisionBounds()
@@ -643,7 +819,23 @@ namespace Scene
                 if (IsRepeatedInstanceCopy(shape.name))
                     continue;
 
-                if (g_ObjectPlacements.find(shape.name) !=
+                if (IsSnackObject(shape.name))
+                {
+                    const glm::vec3 initialCenter =
+                        GetShapeBoundsCenter(model, shape);
+                    const size_t count =
+                        g_SnackCounts[shape.name] = InitialSnackCount;
+                    std::vector<ObjectPlacement>& placements =
+                        g_ObjectPlacements[shape.name];
+                    placements.clear();
+                    placements.reserve(count);
+                    g_SnackSpaceBounds.erase(shape.name);
+                    for (size_t instance = 0; instance < count; ++instance)
+                        placements.push_back(
+                            GetSnackPlacement(initialCenter, instance));
+                    g_ObjectPivots[shape.name] = initialCenter;
+                }
+                else if (g_ObjectPlacements.find(shape.name) !=
                     g_ObjectPlacements.end())
                 {
                     if (shape.mesh.indices.empty())
@@ -800,6 +992,32 @@ namespace Scene
                             std::min(
                                 512.0f,
                                 static_cast<float>(material.shininess)));
+                    }
+                    if (IsSnackObject(object.name))
+                    {
+                        const glm::vec3& pivot =
+                            g_ObjectPivots.at(object.name);
+                        const std::vector<ObjectPlacement>& placements =
+                            g_ObjectPlacements.at(object.name);
+                        for (const ObjectPlacement& placement : placements)
+                        {
+                            const Bounds placementBounds = TransformBounds(
+                                object.bboxMin,
+                                object.bboxMax,
+                                GetObjectPlacementModel(placement, pivot));
+                            auto snackBounds =
+                                g_SnackSpaceBounds.find(object.name);
+                            if (snackBounds == g_SnackSpaceBounds.end())
+                            {
+                                g_SnackSpaceBounds.emplace(
+                                    object.name, placementBounds);
+                            }
+                            else
+                            {
+                                IncludeBounds(
+                                    snackBounds->second, placementBounds);
+                            }
+                        }
                     }
                     RegisterSceneObjectCollisionBounds(object);
 
@@ -1176,6 +1394,11 @@ namespace Scene
         const SceneObject* windowObject = nullptr;
         const SceneObject* doorObject = nullptr;
         const SceneObject* computerObject = nullptr;
+        Bounds wardrobeBounds = {
+            glm::vec3(std::numeric_limits<float>::max()),
+            glm::vec3(std::numeric_limits<float>::lowest())
+        };
+        bool wardrobeObjectFound = false;
         for (const auto& entry : g_VirtualScene)
         {
             if (entry.second.name == "window_glass")
@@ -1184,11 +1407,19 @@ namespace Scene
                 doorObject = &entry.second;
             else if (entry.second.name == "Computer")
                 computerObject = &entry.second;
+            else if (entry.second.name == "wardrobe")
+            {
+                IncludeBounds(
+                    wardrobeBounds,
+                    Bounds{entry.second.bboxMin, entry.second.bboxMax});
+                wardrobeObjectFound = true;
+            }
         }
 
         InteractionTarget target = InteractionTarget::None;
         float closestDistance = maxDistance;
-        size_t hitWindowIndex = 0;
+        size_t hitInstanceIndex = 0;
+        std::string targetObjectName;
         if (NPC::IsCustomerWaiting())
         {
             PlayerHitbox::EllipsoidShape customerHitbox;
@@ -1258,7 +1489,7 @@ namespace Scene
                 }
 
                 closestDistance = distance;
-                hitWindowIndex = instanceIndex;
+                hitInstanceIndex = instanceIndex;
                 target = InteractionTarget::Window;
             }
         }
@@ -1307,8 +1538,69 @@ namespace Scene
             }
         }
 
+        if (g_HeldSnack.empty() &&
+            HasSnackCapacity() &&
+            wardrobeObjectFound)
+        {
+            const auto placements =
+                g_ObjectPlacements.find("wardrobe");
+            if (placements != g_ObjectPlacements.end())
+            {
+                const glm::vec3& pivot =
+                    g_ObjectPivots.at("wardrobe");
+                for (size_t instance = 0;
+                     instance < placements->second.size();
+                     ++instance)
+                {
+                    const glm::mat4 inverseModel = glm::inverse(
+                        GetObjectPlacementModel(
+                            placements->second[instance], pivot));
+                    const glm::vec3 localOrigin = glm::vec3(
+                        inverseModel * glm::vec4(origin, 1.0f));
+                    const glm::vec3 localDirection = glm::vec3(
+                        inverseModel * glm::vec4(rayDirection, 0.0f));
+                    float distance = 0.0f;
+                    if (IntersectRayBounds(
+                            localOrigin,
+                            localDirection,
+                            wardrobeBounds.min,
+                            wardrobeBounds.max,
+                            closestDistance,
+                            distance))
+                    {
+                        closestDistance = distance;
+                        hitInstanceIndex = instance;
+                        target = InteractionTarget::Wardrobe;
+                        targetObjectName = "wardrobe";
+                    }
+                }
+            }
+        }
+        else if (!g_HeldSnack.empty())
+        {
+            const auto snackSpace =
+                g_SnackSpaceBounds.find(g_HeldSnack);
+            if (snackSpace != g_SnackSpaceBounds.end())
+            {
+                float distance = 0.0f;
+                if (IntersectRayBounds(
+                        origin,
+                        rayDirection,
+                        snackSpace->second.min,
+                        snackSpace->second.max,
+                        closestDistance,
+                        distance))
+                {
+                    closestDistance = distance;
+                    target = InteractionTarget::SnackSpace;
+                    targetObjectName = g_HeldSnack;
+                }
+            }
+        }
+
         hit.target = target;
-        hit.instanceIndex = hitWindowIndex;
+        hit.instanceIndex = hitInstanceIndex;
+        hit.objectName = targetObjectName;
         return hit;
     }
 
@@ -1328,6 +1620,20 @@ namespace Scene
         else if (hit.target == InteractionTarget::Door)
         {
             objectName = "main_entry_door_barrier";
+        }
+        else if (hit.target == InteractionTarget::Wardrobe)
+        {
+            objectName = "wardrobe";
+            const auto placements =
+                g_ObjectPlacements.find(objectName);
+            if (placements == g_ObjectPlacements.end() ||
+                hit.instanceIndex >= placements->second.size())
+            {
+                return;
+            }
+            model = GetObjectPlacementModel(
+                placements->second[hit.instanceIndex],
+                g_ObjectPivots.at(objectName));
         }
         else if (hit.target == InteractionTarget::ComputerScreen)
         {
@@ -1396,7 +1702,7 @@ namespace Scene
         glBindVertexArray(0);
     }
 
-    InteractionTarget InteractWithTarget(
+    InteractionResult InteractWithTarget(
         const glm::vec3& origin,
         const glm::vec3& direction,
         float maxDistance,
@@ -1404,13 +1710,33 @@ namespace Scene
     {
         const InteractionHit hit =
             GetInteractionHit(origin, direction, maxDistance);
+        bool shadowCastersChanged = false;
         if (hit.target == InteractionTarget::Window)
             ToggleWindow(hit.instanceIndex);
         else if (hit.target == InteractionTarget::Door)
             ToggleEntryDoor();
         else if (hit.target == InteractionTarget::Customer)
+        {
+            const bool customerWasWaiting = NPC::IsCustomerWaiting();
             NPC::ResolveCustomer(acceptCustomer);
-        return hit.target;
+            if (acceptCustomer && customerWasWaiting)
+                shadowCastersChanged = RemoveRandomSnack();
+        }
+        else if (
+            hit.target == InteractionTarget::Wardrobe &&
+            acceptCustomer &&
+            g_HeldSnack.empty())
+        {
+            g_HeldSnack = GetLeastStockedSnack();
+        }
+        else if (
+            hit.target == InteractionTarget::SnackSpace &&
+            acceptCustomer &&
+            hit.objectName == g_HeldSnack)
+        {
+            shadowCastersChanged = PlaceHeldSnack();
+        }
+        return InteractionResult{hit.target, shadowCastersChanged};
     }
 
     GLuint LoadTextureImage(
@@ -1592,6 +1918,55 @@ namespace Scene
         }
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
+    }
+
+    void RenderHeldSnack(
+        const glm::mat4& view,
+        const ShaderProgram::Uniforms& uniforms)
+    {
+        if (g_HeldSnack.empty())
+            return;
+
+        const auto pivot = g_ObjectPivots.find(g_HeldSnack);
+        if (pivot == g_ObjectPivots.end())
+        {
+            throw std::runtime_error(
+                "Cannot find held snack pivot: " + g_HeldSnack);
+        }
+
+        float maxDimension = 0.0f;
+        bool foundObject = false;
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (object.name != g_HeldSnack)
+                continue;
+
+            const glm::vec3 dimensions = object.bboxMax - object.bboxMin;
+            maxDimension = std::max(
+                maxDimension,
+                std::max(dimensions.x, std::max(dimensions.y, dimensions.z)));
+            foundObject = true;
+        }
+        if (!foundObject || maxDimension <= 1e-6f)
+        {
+            throw std::runtime_error(
+                "Cannot render held snack: " + g_HeldSnack);
+        }
+
+        glm::mat4 model = glm::inverse(view);
+        model = glm::translate(model, glm::vec3(0.0f, -0.18f, -0.65f));
+        model = glm::scale(model, glm::vec3(0.18f / maxDimension));
+        model = glm::translate(model, -pivot->second);
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (object.name == g_HeldSnack)
+            {
+                DrawSceneObject(
+                    object, SPHERE, 0, uniforms, model);
+            }
+        }
     }
 
     void RenderShadowCasters(GLint modelUniform)

@@ -152,21 +152,24 @@ namespace WindowCallbacks
                 return;
             }
 
-            const Scene::InteractionTarget target =
+            const Scene::InteractionResult interaction =
                 Scene::InteractWithTarget(
                     Movement::GetCameraPosition(),
                     Movement::GetCameraFront(),
                     2.5f * PlayerHitbox::Get().radii.y,
                     button == GLFW_MOUSE_BUTTON_LEFT);
 
+            const Scene::InteractionTarget target = interaction.target;
             if (target == Scene::InteractionTarget::ComputerScreen &&
                 context != nullptr)
             {
                 context->securityCameraActive = true;
                 Movement::SetMouseLookEnabled(false);
             }
-            else if (target == Scene::InteractionTarget::Door &&
-                     context != nullptr)
+            else if (
+                context != nullptr &&
+                (target == Scene::InteractionTarget::Door ||
+                 interaction.shadowCastersChanged))
             {
                 context->shadowMapsDirty = true;
             }

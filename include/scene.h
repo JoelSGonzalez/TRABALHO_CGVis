@@ -38,13 +38,22 @@ namespace Scene
         Window,
         Door,
         ComputerScreen,
-        Customer
+        Customer,
+        Wardrobe,
+        SnackSpace
     };
 
     struct InteractionHit
     {
         InteractionTarget target;
         std::size_t instanceIndex;
+        std::string objectName;
+    };
+
+    struct InteractionResult
+    {
+        InteractionTarget target;
+        bool shadowCastersChanged;
     };
 
     ObjModel LoadModel(
@@ -61,7 +70,7 @@ namespace Scene
     bool IsEntryDoorOpen();
     Bounds GetEntryDoorClosedBounds();
     bool DoBoundsIntersect(const Bounds& first, const Bounds& second);
-    InteractionTarget InteractWithTarget(
+    InteractionResult InteractWithTarget(
         const glm::vec3& origin,
         const glm::vec3& direction,
         float maxDistance,
@@ -73,6 +82,9 @@ namespace Scene
     void RenderInteractionTarget(
         const InteractionHit& hit,
         GLint modelUniform);
+    void RenderHeldSnack(
+        const glm::mat4& view,
+        const ShaderProgram::Uniforms& uniforms);
     GLuint LoadTextureImage(
         const char* filename,
         GLenum wrapMode = GL_CLAMP_TO_EDGE,

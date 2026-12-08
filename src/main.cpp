@@ -193,6 +193,10 @@ namespace
             return "View security camera";
         case Scene::InteractionTarget::Customer:
             return "Accept or reject customer";
+        case Scene::InteractionTarget::Wardrobe:
+            return "Take least-stocked snack";
+        case Scene::InteractionTarget::SnackSpace:
+            return "Place snack in matching space";
         default:
             return nullptr;
         }
@@ -228,6 +232,13 @@ namespace
                     static_cast<int>(std::ceil(secondsRemaining)));
                 status = timerText;
             }
+        }
+        else if (
+            hit.target == Scene::InteractionTarget::Wardrobe ||
+            hit.target == Scene::InteractionTarget::SnackSpace)
+        {
+            caption = std::string("Left-click: ") +
+                GetInteractionActionCaption(hit.target);
         }
         else if (hit.target != Scene::InteractionTarget::None)
         {
@@ -820,6 +831,8 @@ int main(int argc, char* argv[])
         ShadowMapping::BindForSceneRendering(shadowResources, uniforms);
 
         Scene::Render(view, uniforms, textureImage0);
+        if (!callbackContext.securityCameraActive)
+            Scene::RenderHeldSnack(view, uniforms);
         NPC::Draw();
         if (!callbackContext.securityCameraActive)
         {
