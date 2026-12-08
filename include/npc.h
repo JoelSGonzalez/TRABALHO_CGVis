@@ -41,7 +41,9 @@ namespace NPC
     };
 
     void Initialize(
+        const glm::vec3& yardStartingPoint,
         const glm::vec3& yardStart,
+        const glm::vec3& corridorStartingPoint,
         const glm::vec3& corridorStart,
         const glm::vec3& endpoint,
         const RenderContext& renderContext);

@@ -37,6 +37,31 @@ namespace
         return curve;
     }
 
+    NPCPath::CubicBezier MakeContinuousConnection(
+        const glm::vec3& start,
+        const glm::vec3& end,
+        const NPCPath::CubicBezier& followingCurve)
+    {
+        const glm::vec3 connection = end - start;
+        const float connectionLength = glm::length(connection);
+        const glm::vec3 routeTangent =
+            followingCurve.control1 - followingCurve.start;
+        const float tangentLength = glm::length(routeTangent);
+        glm::vec3 normalizedTangent(1.0f, 0.0f, 0.0f);
+        if (tangentLength > 1e-4f)
+            normalizedTangent = routeTangent / tangentLength;
+        else if (connectionLength > 1e-4f)
+            normalizedTangent = connection / connectionLength;
+
+        const float handleLength =
+            std::min(connectionLength / 3.0f, 1.0f);
+        return MakeCurve(
+            start,
+            start + connection / 3.0f,
+            end - normalizedTangent * handleLength,
+            end);
+    }
+
     glm::vec3 GetDoorPoint(
         const glm::vec3& start,
         const glm::vec3& endpoint)
@@ -62,6 +87,7 @@ namespace NPCPath
     }
 
     std::vector<CubicBezier> CreateYardToEndpointPath(
+        const glm::vec3& startingPoint,
         const glm::vec3& start,
         const glm::vec3& endpoint)
     {
@@ -102,12 +128,17 @@ namespace NPCPath
         const glm::vec3 control2 =
             endpoint + (baseControl2Distance + YARD_P3P2_LOCKED_OFFSET) * wAxis;
 
+        const CubicBezier route =
+            MakeCurve(start, control1, control2, endpoint);
         std::vector<CubicBezier> path;
-        path.push_back(MakeCurve(start, control1, control2, endpoint));
+        path.push_back(
+            MakeContinuousConnection(startingPoint, start, route));
+        path.push_back(route);
         return path;
     }
 
     std::vector<CubicBezier> CreateCorridorToEndpointPath(
+        const glm::vec3& startingPoint,
         const glm::vec3& start,
         const glm::vec3& endpoint)
     {
@@ -154,8 +185,12 @@ namespace NPCPath
             approachPoint.z - baseP3P2Distance -
                 CORRIDOR_SEGMENT1_P3P2_LOCKED_OFFSET);
 
+        const CubicBezier route =
+            MakeCurve(start, control1, control2, approachPoint);
         std::vector<CubicBezier> path;
-        path.push_back(MakeCurve(start, control1, control2, approachPoint));
+        path.push_back(
+            MakeContinuousConnection(startingPoint, start, route));
+        path.push_back(route);
 
         const float segment2Inverse =
             1.0f - CORRIDOR_SEGMENT2_WALL_CROSSING_PARAMETER;

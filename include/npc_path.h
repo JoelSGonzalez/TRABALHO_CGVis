@@ -17,10 +17,12 @@ namespace NPCPath
     };
 
     std::vector<CubicBezier> CreateYardToEndpointPath(
+        const glm::vec3& startingPoint,
         const glm::vec3& start,
         const glm::vec3& endpoint);
 
     std::vector<CubicBezier> CreateCorridorToEndpointPath(
+        const glm::vec3& startingPoint,
         const glm::vec3& start,
         const glm::vec3& endpoint);
 }

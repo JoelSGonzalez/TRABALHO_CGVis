@@ -88,7 +88,9 @@ namespace
 
     NPC::RenderContext g_RenderContext = {};
     bool g_PathsVisible = false;
+    glm::vec3 g_YardStartingPoint(0.0f);
     glm::vec3 g_YardStart(0.0f);
+    glm::vec3 g_CorridorStartingPoint(0.0f);
     glm::vec3 g_CorridorStart(0.0f);
     glm::vec3 g_Endpoint(0.0f);
     GLuint g_PathVertexArray = 0;
@@ -325,12 +327,16 @@ namespace
         }
 
         AppendPath(
-            NPCPath::CreateYardToEndpointPath(g_YardStart, g_Endpoint),
+            NPCPath::CreateYardToEndpointPath(
+                g_YardStartingPoint,
+                g_YardStart,
+                g_Endpoint),
             0,
             0,
             vertices);
         AppendPath(
             NPCPath::CreateCorridorToEndpointPath(
+                g_CorridorStartingPoint,
                 g_CorridorStart,
                 g_Endpoint),
             1,
@@ -356,11 +362,15 @@ namespace
     }
 
     void InitializePathVisualization(
+        const glm::vec3& yardStartingPoint,
         const glm::vec3& yardStart,
+        const glm::vec3& corridorStartingPoint,
         const glm::vec3& corridorStart,
         const glm::vec3& endpoint)
     {
+        g_YardStartingPoint = yardStartingPoint;
         g_YardStart = yardStart;
+        g_CorridorStartingPoint = corridorStartingPoint;
         g_CorridorStart = corridorStart;
         g_Endpoint = endpoint;
         RebuildPathVisualization();
@@ -1028,7 +1038,9 @@ namespace
 namespace NPC
 {
     void Initialize(
+        const glm::vec3& yardStartingPoint,
         const glm::vec3& yardStart,
+        const glm::vec3& corridorStartingPoint,
         const glm::vec3& corridorStart,
         const glm::vec3& endpoint,
         const RenderContext& renderContext)
@@ -1044,7 +1056,12 @@ namespace NPC
         g_MonsterPathIndex = 0;
         Movement::SetPlayerMovementLocked(false);
 
-        InitializePathVisualization(yardStart, corridorStart, endpoint);
+        InitializePathVisualization(
+            yardStartingPoint,
+            yardStart,
+            corridorStartingPoint,
+            corridorStart,
+            endpoint);
 
         if (NPC_SPHERES_ENABLED)
         {

@@ -636,7 +636,9 @@ int main(int argc, char* argv[])
         FogDensity
     };
     NPC::Initialize(
+        Scene::GetSceneObjectCenter("NPC_starting_point_yard.001"),
         Scene::GetSceneObjectCenter("NPC_starting_point_yard"),
+        Scene::GetSceneObjectCenter("NPC_starting_point_corridor.001"),
         Scene::GetSceneObjectCenter("NPC_starting_point_corridor"),
         Scene::GetSceneObjectCenter("NPC_endpoint"),
         npcRenderContext);

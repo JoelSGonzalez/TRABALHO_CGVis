@@ -1,7 +1,7 @@
 # To-Do Checklist
 
 ## General
-- [ ] Implement smoother spawns.
+- [x] Implement smoother spawns.
 - [x] Fix ground texture.
 - [x] Add different NPC variations.
 - [ ] Adjust NPC departure behavior:

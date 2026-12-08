@@ -426,7 +426,9 @@ namespace Scene
         bool IsPathDefinitionObject(const SceneObject& object)
         {
             return object.name == "NPC_starting_point_yard" ||
+                object.name == "NPC_starting_point_yard.001" ||
                 object.name == "NPC_starting_point_corridor" ||
+                object.name == "NPC_starting_point_corridor.001" ||
                 object.name == "NPC_endpoint";
         }
 
