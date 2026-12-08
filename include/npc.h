@@ -8,6 +8,13 @@
 
 namespace NPC
 {
+    enum class CharacterType
+    {
+        GoodNpc,
+        Doppelganger,
+        Monster
+    };
+
     struct RenderContext
     {
         GLint modelUniform;
@@ -33,6 +40,7 @@ namespace NPC
     void Update(float deltaTime);
     void Draw();
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
+    bool GetCharacterType(CharacterType& type);
     void RenderInteractionTarget(GLint modelUniform);
 
     bool IsCustomerWaiting();

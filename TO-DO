@@ -2,7 +2,7 @@
 
 ## General
 - [ ] Implement smoother spawns.
-- [ ] Fix ground texture.
+- [x] Fix ground texture.
 - [ ] Add different NPC variations.
 - [ ] Adjust NPC departure behavior:
   - [x] NPCs leave after interaction or a customer wait period.

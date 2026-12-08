@@ -37,6 +37,7 @@ namespace
     struct SphereAnimation
     {
         SphereState state;
+        NPC::CharacterType type;
         size_t routeIndex;
         float distanceAlongRoute;
         float waitRemaining;
@@ -76,6 +77,7 @@ namespace
     std::mt19937 g_RandomEngine;
     SphereAnimation g_Sphere = {
         SphereState::Unloaded,
+        NPC::CharacterType::GoodNpc,
         0,
         0.0f,
         0.0f,
@@ -350,8 +352,13 @@ namespace
     void SpawnSphere()
     {
         std::uniform_int_distribution<int> startingPoint(0, 1);
+        std::uniform_int_distribution<int> characterType(
+            static_cast<int>(NPC::CharacterType::GoodNpc),
+            static_cast<int>(NPC::CharacterType::Monster));
         g_Sphere.routeIndex =
             static_cast<size_t>(startingPoint(g_RandomEngine));
+        g_Sphere.type = static_cast<NPC::CharacterType>(
+            characterType(g_RandomEngine));
         g_Sphere.distanceAlongRoute = 0.0f;
         g_Sphere.waitRemaining = 0.0f;
         g_Sphere.position = GetRoutePosition(g_Sphere.routeIndex, 0.0f);
@@ -586,8 +593,24 @@ namespace
         glUniform1i(
             g_RenderContext.objectIdUniform,
             g_RenderContext.materialColorObjectId);
+        glm::vec3 color;
+        switch (g_Sphere.type)
+        {
+        case NPC::CharacterType::GoodNpc:
+            color = glm::vec3(0.0f, 1.0f, 0.0f);
+            break;
+        case NPC::CharacterType::Doppelganger:
+            color = glm::vec3(1.0f, 1.0f, 0.0f);
+            break;
+        case NPC::CharacterType::Monster:
+            color = glm::vec3(1.0f, 0.0f, 0.0f);
+            break;
+        }
         glUniform3f(
-            g_RenderContext.materialColorUniform, 1.0f, 0.58f, 0.04f);
+            g_RenderContext.materialColorUniform,
+            color.r,
+            color.g,
+            color.b);
         glUniform3f(
             g_RenderContext.materialSpecularUniform, 0.3f, 0.3f, 0.3f);
         glUniform1f(g_RenderContext.shininessUniform, 24.0f);
@@ -657,6 +680,18 @@ namespace NPC
         hitbox.radii = PlayerHitbox::Get().radii;
         hitbox.center =
             g_Sphere.position + glm::vec3(0.0f, hitbox.radii.y, 0.0f);
+        return true;
+    }
+
+    bool GetCharacterType(CharacterType& type)
+    {
+        if (!NPC_SPHERES_ENABLED ||
+            g_Sphere.state == SphereState::Unloaded)
+        {
+            return false;
+        }
+
+        type = g_Sphere.type;
         return true;
     }
 
