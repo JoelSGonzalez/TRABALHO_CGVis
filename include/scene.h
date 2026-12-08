@@ -52,6 +52,7 @@ namespace Scene
         const std::string& materialTextureDirectory = std::string());
     void LoadObjectInstances(const char* filename);
     void ToggleFrontWindows();
+    bool AreFrontWindowsOpen();
     void ToggleEntryDoor();
     bool IsEntryDoorOpen();
     Bounds GetEntryDoorClosedBounds();

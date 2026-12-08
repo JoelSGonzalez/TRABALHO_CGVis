@@ -21,9 +21,9 @@
 - [x] Keep all windows except the two nearest the entry door permanently closed.
   - [x] Exclude permanently closed windows from raycast picking.
 - [x] Make the two windows nearest the entry door open and close simultaneously.
-- [ ] Add a window-closed timer:
-  - [ ] Track how long the windows have remained closed.
-  - [ ] Slowly decrease the timer while the windows are open.
+- [x] Add a window-closed timer:
+  - [x] Track how long the windows have remained closed.
+  - [x] Slowly decrease the timer while the windows are open.
 - [ ] Add a green vignette overlay to communicate the timer/status.
 - [ ] Implement independent window-darkening behavior:
   - [ ] Occasionally, the window gradually becomes darker.

@@ -22,6 +22,7 @@
 #include "shader_program.h"
 #include "shadow_mapping.h"
 #include "text_rendering.h"
+#include "window_behaviour.h"
 #include "window_callbacks.h"
 
 namespace
@@ -691,6 +692,8 @@ int main(int argc, char* argv[])
             std::min(currentFrameTime - previousFrameTime, 0.1f);
         previousFrameTime = currentFrameTime;
 
+        WindowBehaviour::Update(
+            deltaTime, Scene::AreFrontWindowsOpen());
         NPC::Update(deltaTime);
         if (!callbackContext.securityCameraActive)
         {
@@ -850,6 +853,10 @@ int main(int argc, char* argv[])
                 outputWidth,
                 outputHeight);
         }
+        DebugDisplay::ShowWindowClosedTimerBar(
+            window,
+            WindowBehaviour::GetClosedDuration(),
+            WindowBehaviour::GetClosedDurationLimit());
         DebugDisplay::ShowKeyPressInfo(window, "Customer wait time: %.0f seconds", callbackContext.customerWaitDuration);
         const NPC::CustomerCounters customerCounters =
             NPC::GetCustomerCounters();

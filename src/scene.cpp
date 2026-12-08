@@ -1046,6 +1046,11 @@ namespace Scene
         RefreshWindowCollisionBounds();
     }
 
+    bool AreFrontWindowsOpen()
+    {
+        return g_WindowOpenStates[0] && g_WindowOpenStates[1];
+    }
+
     void ToggleEntryDoor()
     {
         if (g_EntryDoorOpen && IsNpcOverlappingClosedEntryDoor())

@@ -26,6 +26,7 @@ set(SOURCES
   src/tiny_obj_loader.cpp
   src/stb_image.cpp
   src/window_callbacks.cpp
+  src/window_behaviour.cpp
   src/glad.c
 
 )

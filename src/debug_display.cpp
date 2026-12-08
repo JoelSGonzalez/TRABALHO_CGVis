@@ -197,6 +197,57 @@ namespace DebugDisplay
     TextRendering_PrintString(window, text, x, y, 1.0f);
 }
 
+    void ShowWindowClosedTimerBar(
+        GLFWwindow* window,
+        float seconds,
+        float limitSeconds)
+    {
+        if (!Movement::ShowsInfoText() || limitSeconds <= 0.0f)
+            return;
+
+        const float lineHeight = TextRendering_LineHeight(window);
+        const float charWidth = TextRendering_CharWidth(window);
+        const float horizontalPadding = charWidth;
+        const float verticalPadding = lineHeight * 0.15f;
+        const float x = -1.0f + horizontalPadding * 2.0f;
+        const float labelY = 1.0f - lineHeight;
+        const float barWidth = 0.28f;
+        const float barHeight = lineHeight * 0.35f;
+        const float barTop = labelY - lineHeight * 0.15f;
+        const float barBottom = barTop - barHeight;
+        const float fillRatio =
+            std::max(0.0f, std::min(seconds / limitSeconds, 1.0f));
+
+        PrintOverlayPanel(
+            window,
+            x - horizontalPadding,
+            barBottom - verticalPadding,
+            x + barWidth + horizontalPadding,
+            1.0f);
+        TextRendering_PrintString(window, "Window closed", x, labelY, 1.0f);
+        TextRendering_PrintRectangle(
+            x,
+            barBottom,
+            x + barWidth,
+            barTop,
+            0.12f,
+            0.12f,
+            0.12f,
+            1.0f);
+        if (fillRatio > 0.0f)
+        {
+            TextRendering_PrintRectangle(
+                x,
+                barBottom,
+                x + barWidth * fillRatio,
+                barTop,
+                0.1f,
+                0.75f,
+                0.2f,
+                1.0f);
+        }
+    }
+
     void ShowCustomerCounters(
         GLFWwindow* window,
         unsigned int goodNpcAccepted,
