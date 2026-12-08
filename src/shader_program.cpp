@@ -81,6 +81,8 @@ namespace ShaderProgram
         uniforms.fogDensity =
             glGetUniformLocation(program.id, "fog_density");
         uniforms.fogColor = glGetUniformLocation(program.id, "fog_color");
+        uniforms.securityCameraActive =
+            glGetUniformLocation(program.id, "security_camera_active");
 
         glUseProgram(program.id);
         glUniform1i(glGetUniformLocation(program.id, "TextureImage0"), 0);

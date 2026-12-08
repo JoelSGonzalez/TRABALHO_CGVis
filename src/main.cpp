@@ -754,6 +754,9 @@ int main(int argc, char* argv[])
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glUseProgram(shaderProgram.id);
         glUniform1i(uniforms.shadowsEnabled, shadowsEnabled ? 1 : 0);
+        glUniform1i(
+            uniforms.securityCameraActive,
+            callbackContext.securityCameraActive ? 1 : 0);
 
         const glm::vec3 cameraUp(0.0f, 1.0f, 0.0f);
         const glm::mat4 view = glm::lookAt(

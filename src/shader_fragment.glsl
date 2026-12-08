@@ -42,6 +42,7 @@ uniform float fog_start_offset;
 uniform float fog_end_distance;
 uniform float fog_density;
 uniform vec3 fog_color;
+uniform int security_camera_active;
 uniform mat4 directional_shadow_matrix;
 uniform float point_shadow_far_plane;
 uniform int shadow_receiver;
@@ -284,6 +285,13 @@ void main()
         p.x - fog_yard_boundary_x);
     fogDistance -= max(fog_start_offset, 0.0);
     fogDistance = clamp(fogDistance, 0.0, fog_end_distance);
+    if (security_camera_active != 0 &&
+        object_id != SPHERE &&
+        opacity >= 1.0 &&
+        has_emissive_texture == 0)
+    {
+        fogDistance = fog_end_distance;
+    }
     float fogAmount = 1.0 - exp(-fog_density * fogDistance);
     color.rgb = mix(color.rgb, fog_color, fogAmount);
 

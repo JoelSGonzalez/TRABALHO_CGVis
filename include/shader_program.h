@@ -36,6 +36,7 @@ namespace ShaderProgram
         GLint fogEndDistance;
         GLint fogDensity;
         GLint fogColor;
+        GLint securityCameraActive;
     };
 
     struct Program
