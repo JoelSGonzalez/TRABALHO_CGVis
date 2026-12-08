@@ -216,9 +216,8 @@ void main()
     }
     else if ( object_id == FLOOR )
     {
-        U = texcoords.x * 3.0;
-        V = texcoords.y * 2.0;
-        Kd0 = texture(TextureImage2, vec2(U,V)).rgb;
+        vec2 floorTexcoords = texcoords * vec2(4.0, 2.0);
+        Kd0 = texture(TextureImage2, floorTexcoords).rgb;
     }
     else if ( object_id == TEXTURED )
     {

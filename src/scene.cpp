@@ -27,6 +27,7 @@ namespace Scene
     namespace
     {
         constexpr int SPHERE = 0;
+        constexpr int FLOOR = 4;
         constexpr int TEXTURED = 5;
         constexpr int MATERIAL_COLOR = 6;
 
@@ -566,7 +567,11 @@ namespace Scene
         {
             glUniformMatrix4fv(
                 uniforms.model, 1, GL_FALSE, glm::value_ptr(model));
-            if (object.textureId != 0)
+            if (object.name == "the_floor")
+            {
+                objectId = FLOOR;
+            }
+            else if (object.textureId != 0)
             {
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D, object.textureId);

@@ -648,16 +648,6 @@ d 1.000000
 illum 2
 map_Kd -s 4.0625 1.875 1.25 textures/rooftop_slab.png
 
-newmtl mat_wall_building
-Ns 22.499992
-Ka 1.000000 1.000000 1.000000
-Ks 0.500000 0.500000 0.500000
-Ke 0.000000 0.000000 0.000000
-Ni 1.500000
-d 1.000000
-illum 2
-map_Kd -s 0.20207794 0.39432943 1.2998838 textures/wall_building.png
-
 newmtl material
 Ns 0.361476
 Ka 1.000000 1.000000 1.000000
