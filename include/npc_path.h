@@ -23,6 +23,12 @@ namespace NPCPath
     std::vector<CubicBezier> CreateCorridorToEndpointPath(
         const glm::vec3& start,
         const glm::vec3& endpoint);
+
+    bool FindFloorRoute(
+        const glm::vec3& start,
+        const glm::vec3& target,
+        const glm::vec3& agentRadii,
+        std::vector<glm::vec3>& smoothedPath);
 }
 
 #endif
