@@ -731,6 +731,11 @@ namespace Scene
                                     model.attrib.texcoords[
                                         2 * index.texcoord_index + 1]);
                             }
+                            else
+                            {
+                                textureCoefficients.push_back(0.0f);
+                                textureCoefficients.push_back(0.0f);
+                            }
                         }
 
                         Movement::RegisterCollisionTriangle(

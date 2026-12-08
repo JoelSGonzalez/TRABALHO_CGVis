@@ -140,12 +140,3 @@ As limitações listadas a seguir se devem primariamente pelo desejo de incorpor
  - Algumas mecânicas como limpeza e estoque de produtos, visíveis nas imagens 1 e 2 no canto superior esquerdo, ou o sistema de questionar os clientes não serão implementadas. Em seu lugar, implementaremos o monitoramento da câmera e a necessidade de fechar as janelas e/ou a porta.
 
 
-{humasd
-jop
-23
-asdjapsdoas
-
-hunmano
-
-modelo: mopde huamsoadjna}
-
