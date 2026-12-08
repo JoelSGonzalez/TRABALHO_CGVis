@@ -12,10 +12,10 @@
   - [x] Accepted clients.
   - [x] Rejected clients.
 - [x] Add a counter for doppelgangers accepted.
-- [ ] Implement monster NPC behavior:
-  - [ ] Monster never leaves.
-  - [ ] Monster locks the door.
-  - [ ] Monster hunts the player.
+- [x] Implement monster NPC behavior:
+  - [x] Monster never leaves.
+  - [x] Monster locks the door.
+  - [x] Monster hunts the player.
 
 ## Monster & Window Fixes
 - [x] Keep all windows except the two nearest the entry door permanently closed.

@@ -54,7 +54,13 @@ namespace Scene
             float opacity;
         };
 
+        struct FloorTriangle
+        {
+            glm::vec3 vertices[3];
+        };
+
         std::map<std::string, SceneObject> g_VirtualScene;
+        std::vector<FloorTriangle> g_FloorTriangles;
 
         struct ObjectPlacement
         {
@@ -730,6 +736,15 @@ namespace Scene
                             triangleVertices[0],
                             triangleVertices[1],
                             triangleVertices[2]);
+                        if (shape.name == "the_floor")
+                        {
+                            FloorTriangle floorTriangle = {{
+                                triangleVertices[0],
+                                triangleVertices[1],
+                                triangleVertices[2]
+                            }};
+                            g_FloorTriangles.push_back(floorTriangle);
+                        }
                     }
 
                     if (indices.size() == firstIndex)
@@ -1049,6 +1064,57 @@ namespace Scene
     bool AreFrontWindowsOpen()
     {
         return g_WindowOpenStates[0] && g_WindowOpenStates[1];
+    }
+
+    bool FindFloorPointBelow(
+        const glm::vec3& origin,
+        float maxDistance,
+        glm::vec3& floorPoint)
+    {
+        const float epsilon = 1e-4f;
+        float nearestDistance = maxDistance;
+        bool foundFloor = false;
+
+        for (const FloorTriangle& triangle : g_FloorTriangles)
+        {
+            const glm::vec3& a = triangle.vertices[0];
+            const glm::vec3& b = triangle.vertices[1];
+            const glm::vec3& c = triangle.vertices[2];
+            const float denominator =
+                (b.z - c.z) * (a.x - c.x) +
+                (c.x - b.x) * (a.z - c.z);
+            if (std::abs(denominator) <= epsilon)
+                continue;
+
+            const float weightA =
+                ((b.z - c.z) * (origin.x - c.x) +
+                 (c.x - b.x) * (origin.z - c.z)) / denominator;
+            const float weightB =
+                ((c.z - a.z) * (origin.x - c.x) +
+                 (a.x - c.x) * (origin.z - c.z)) / denominator;
+            const float weightC = 1.0f - weightA - weightB;
+            if (weightA < -epsilon || weightB < -epsilon ||
+                weightC < -epsilon)
+            {
+                continue;
+            }
+
+            const float y =
+                weightA * a.y + weightB * b.y + weightC * c.y;
+            const float distance = origin.y - y;
+            if (distance < -epsilon ||
+                distance > maxDistance + epsilon ||
+                (foundFloor && distance >= nearestDistance))
+            {
+                continue;
+            }
+
+            nearestDistance = distance;
+            floorPoint = glm::vec3(origin.x, y, origin.z);
+            foundFloor = true;
+        }
+
+        return foundFloor;
     }
 
     void ToggleEntryDoor()

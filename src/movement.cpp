@@ -40,6 +40,7 @@ namespace
     glm::vec3 g_CameraPosition = STARTING_POINT;
     bool g_UsePerspectiveProjection = true;
     bool g_ShowInfoText = true;
+    bool g_PlayerMovementLocked = false;
     bool g_MouseLookEnabled = true;
     bool g_RightMouseButtonPressed = false;
     bool g_MiddleMouseButtonPressed = false;
@@ -93,9 +94,10 @@ namespace
         return a + (vb * inverseSum) * ab + (vc * inverseSum) * ac;
     }
 
-    bool IsPlayerColliding(const glm::vec3& cameraPosition)
+    bool IsBlockedByStaticGeometry(
+        const glm::vec3& center,
+        const glm::vec3& radii)
     {
-        const glm::vec3 center = cameraPosition + g_PlayerCenterOffset;
         for (const CollisionBounds& bounds : g_CollisionBounds)
         {
             const glm::vec3 closest(
@@ -106,20 +108,29 @@ namespace
                 center.z < bounds.minimum.z ? bounds.minimum.z :
                     (center.z > bounds.maximum.z ? bounds.maximum.z : center.z));
             const glm::vec3 normalizedDistance =
-                (center - closest) / g_PlayerRadii;
+                (center - closest) / radii;
             if (glm::dot(normalizedDistance, normalizedDistance) <= 1.0f)
                 return true;
         }
 
         for (const CollisionTriangle& triangle : g_CollisionTriangles)
         {
-            const glm::vec3 a = (triangle.a - center) / g_PlayerRadii;
-            const glm::vec3 b = (triangle.b - center) / g_PlayerRadii;
-            const glm::vec3 c = (triangle.c - center) / g_PlayerRadii;
+            const glm::vec3 a = (triangle.a - center) / radii;
+            const glm::vec3 b = (triangle.b - center) / radii;
+            const glm::vec3 c = (triangle.c - center) / radii;
             const glm::vec3 closest = ClosestPointOnTriangle(glm::vec3(0.0f), a, b, c);
             if (glm::dot(closest, closest) <= 1.0f)
                 return true;
         }
+
+        return false;
+    }
+
+    bool IsPlayerColliding(const glm::vec3& cameraPosition)
+    {
+        const glm::vec3 center = cameraPosition + g_PlayerCenterOffset;
+        if (IsBlockedByStaticGeometry(center, g_PlayerRadii))
+            return true;
 
         PlayerHitbox::EllipsoidShape npcHitbox;
         if (NPC::GetHitbox(npcHitbox))
@@ -292,13 +303,28 @@ namespace Movement
         g_CollisionTriangles.push_back({ a, b, c });
     }
 
+    bool IsStaticPositionBlocked(
+        const glm::vec3& center,
+        const glm::vec3& radii)
+    {
+        return IsBlockedByStaticGeometry(center, radii);
+    }
+
     void SetMouseLookEnabled(bool enabled)
     {
         g_MouseLookEnabled = enabled;
     }
 
+    void SetPlayerMovementLocked(bool locked)
+    {
+        g_PlayerMovementLocked = locked;
+    }
+
     void UpdateCamera(GLFWwindow* window, float deltaTime)
     {
+        if (g_PlayerMovementLocked)
+            return;
+
         const glm::vec3 cameraFront = GetCameraFront();
         const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
         const glm::vec3 movementForward = glm::normalize(

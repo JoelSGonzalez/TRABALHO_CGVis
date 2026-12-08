@@ -53,6 +53,10 @@ namespace Scene
     void LoadObjectInstances(const char* filename);
     void ToggleFrontWindows();
     bool AreFrontWindowsOpen();
+    bool FindFloorPointBelow(
+        const glm::vec3& origin,
+        float maxDistance,
+        glm::vec3& floorPoint);
     void ToggleEntryDoor();
     bool IsEntryDoorOpen();
     Bounds GetEntryDoorClosedBounds();

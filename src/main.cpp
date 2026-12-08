@@ -700,6 +700,8 @@ int main(int argc, char* argv[])
             Movement::UpdateCamera(window, deltaTime);
             PlayerHitbox::Update(Movement::GetCameraPosition());
         }
+        if (NPC::ShouldCloseGame())
+            glfwSetWindowShouldClose(window, GLFW_TRUE);
         const glm::vec3 cameraPosition =
             callbackContext.securityCameraActive
             ? CorridorCameraPosition

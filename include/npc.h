@@ -50,6 +50,7 @@ namespace NPC
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
     bool GetCharacterType(CharacterType& type);
     CustomerCounters GetCustomerCounters();
+    bool ShouldCloseGame();
     void RenderInteractionTarget(GLint modelUniform);
 
     bool IsCustomerWaiting();
