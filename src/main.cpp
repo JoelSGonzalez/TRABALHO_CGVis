@@ -319,7 +319,7 @@ namespace
                 1.0f);
         }
 
-        const float captionScale = 0.8f;
+        const float captionScale = 2.8f;
         const float captionWidth =
             TextRendering_StringWidth(window, caption, captionScale);
         const float statusWidth = status.empty()
