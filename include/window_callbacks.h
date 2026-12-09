@@ -2,6 +2,8 @@
 #ifndef WINDOW_CALLBACKS_H
 #define WINDOW_CALLBACKS_H
 
+#include <string>
+
 #include "shader_program.h"
 
 struct GLFWwindow;
@@ -33,6 +35,8 @@ namespace WindowCallbacks
         bool pcCameraActive;
         bool mainMenuActive;
         bool winScreenActive;
+        bool gameOverScreenActive;
+        std::string gameOverCause;
         bool playRequested;
         float pcCameraPitchDegrees;
         ComputerInterfaceButton computerInterfaceButton;

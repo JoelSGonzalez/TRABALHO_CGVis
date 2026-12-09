@@ -6,6 +6,7 @@
 #include "movement.h"
 #include "main_menu.h"
 #include "win_screen.h"
+#include "game_over_screen.h"
 #include "npc.h"
 #include "player_hitbox.h"
 #include "scene.h"
@@ -186,6 +187,18 @@ namespace WindowCallbacks
         {
             Context* context = static_cast<Context*>(
                 glfwGetWindowUserPointer(window));
+            if (context != nullptr && context->gameOverScreenActive)
+            {
+                if (button == GLFW_MOUSE_BUTTON_LEFT &&
+                    action == GLFW_PRESS &&
+                    GameOverScreen::IsMenuButtonHovered(window))
+                {
+                    context->gameOverScreenActive = false;
+                    context->gameOverCause = "";
+                    context->mainMenuActive = true;
+                }
+                return;
+            }
             if (context != nullptr && context->winScreenActive)
             {
                 if (button == GLFW_MOUSE_BUTTON_LEFT &&
@@ -292,6 +305,9 @@ namespace WindowCallbacks
           securityCameraActive(false),
           pcCameraActive(false),
           mainMenuActive(true),
+          winScreenActive(false),
+          gameOverScreenActive(false),
+          gameOverCause(""),
           playRequested(false),
           pcCameraPitchDegrees(-6.0f),
           computerInterfaceButton(ComputerInterfaceButton::None),

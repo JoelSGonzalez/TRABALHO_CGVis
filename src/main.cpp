@@ -21,6 +21,7 @@
 #include "debug_display.h"
 #include "main_menu.h"
 #include "win_screen.h"
+#include "game_over_screen.h"
 #include "matrices.h"
 #include "movement.h"
 #include "npc.h"
@@ -37,6 +38,12 @@
 
 namespace
 {
+    // Game-over cause strings — edit these to change what the screen shows.
+    constexpr const char* GAME_OVER_CAUSE_MONSTER        = "O monstro te capturou.";
+    constexpr const char* GAME_OVER_CAUSE_NPC_REJECTED   = "Voc\xC3\xAA rejeitou um aluno.";
+    constexpr const char* GAME_OVER_CAUSE_WINDOW_CLOSED  = "Voc\xC3\xAA deixou a janela fechada por tempo demais.";
+    constexpr const char* GAME_OVER_CAUSE_WINDOW_MONSTER = "O monstro da janela te capturou.";
+
     constexpr int MaterialColorObjectId = 6;
     constexpr float FogStartOffset = 0.0f;
     constexpr float FogEndDistance = 3.1f;
@@ -1373,6 +1380,8 @@ int main(int argc, char* argv[])
             callbackContext.playRequested = false;
             callbackContext.mainMenuActive = false;
             callbackContext.winScreenActive = false;
+            callbackContext.gameOverScreenActive = false;
+            callbackContext.gameOverCause = "";
             callbackContext.securityCameraActive = false;
             callbackContext.pcCameraActive = false;
             callbackContext.pcCameraPitchDegrees = -6.0f;
@@ -1414,6 +1423,15 @@ int main(int argc, char* argv[])
             continue;
         }
 
+        if (callbackContext.gameOverScreenActive)
+        {
+            GameOverScreen::Render(window, true, callbackContext.gameOverCause);
+            glfwSwapBuffers(window);
+            glfwPollEvents();
+            previousFrameTime = static_cast<float>(glfwGetTime());
+            continue;
+        }
+
         if (callbackContext.shadowMapsDirty)
         {
             ShadowMapping::Render(shadowResources, pointLightPositions);
@@ -1432,24 +1450,35 @@ int main(int argc, char* argv[])
             deltaTime, Scene::AreFrontWindowsOpen());
         NPC::Update(deltaTime);
         Jumpscare::Update(deltaTime);
-        if (NPC::ShouldCloseGame() ||
-            WindowBehaviour::ShouldCloseGame() ||
-            WindowThreat::ShouldCloseGame())
         {
-            callbackContext.mainMenuActive = true;
-            callbackContext.securityCameraActive = false;
-            callbackContext.pcCameraActive = false;
-            callbackContext.computerInterfaceButton =
-                WindowCallbacks::ComputerInterfaceButton::None;
-            callbackContext.computerInterfaceShowingInfo = false;
-            callbackContext.cameraExitKeyDown = false;
-            Movement::SetMouseLookEnabled(false);
-            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-            MainMenu::Render(window);
-            glfwSwapBuffers(window);
-            glfwPollEvents();
-            previousFrameTime = static_cast<float>(glfwGetTime());
-            continue;
+            const char* gameOverCause = nullptr;
+            if (NPC::IsMonsterCaughtPlayer())
+                gameOverCause = GAME_OVER_CAUSE_MONSTER;
+            else if (NPC::IsGoodNpcRejected())
+                gameOverCause = GAME_OVER_CAUSE_NPC_REJECTED;
+            else if (WindowBehaviour::ShouldCloseGame())
+                gameOverCause = GAME_OVER_CAUSE_WINDOW_CLOSED;
+            else if (WindowThreat::ShouldCloseGame())
+                gameOverCause = GAME_OVER_CAUSE_WINDOW_MONSTER;
+
+            if (gameOverCause != nullptr)
+            {
+                callbackContext.gameOverScreenActive = true;
+                callbackContext.gameOverCause = gameOverCause;
+                callbackContext.securityCameraActive = false;
+                callbackContext.pcCameraActive = false;
+                callbackContext.computerInterfaceButton =
+                    WindowCallbacks::ComputerInterfaceButton::None;
+                callbackContext.computerInterfaceShowingInfo = false;
+                callbackContext.cameraExitKeyDown = false;
+                Movement::SetMouseLookEnabled(false);
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+                GameOverScreen::Render(window, true, callbackContext.gameOverCause);
+                glfwSwapBuffers(window);
+                glfwPollEvents();
+                previousFrameTime = static_cast<float>(glfwGetTime());
+                continue;
+            }
         }
         constexpr float WIN_TIME_SECONDS = 120.0f;
         if (gameplayElapsedTime >= WIN_TIME_SECONDS)
@@ -1463,7 +1492,7 @@ int main(int argc, char* argv[])
             callbackContext.cameraExitKeyDown = false;
             Movement::SetMouseLookEnabled(false);
             glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
-            WinScreen::Render(window);
+            GameOverScreen::Render(window, false, "");
             glfwSwapBuffers(window);
             glfwPollEvents();
             previousFrameTime = static_cast<float>(glfwGetTime());

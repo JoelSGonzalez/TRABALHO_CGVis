@@ -14,6 +14,7 @@ set(SOURCES
   src/main.cpp
   src/main_menu.cpp
   src/win_screen.cpp
+  src/game_over_screen.cpp
   src/correcao.cpp
   src/debug_display.cpp
   src/movement.cpp
