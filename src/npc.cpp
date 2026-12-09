@@ -976,24 +976,35 @@ namespace
     void SpawnSphere()
     {
         std::uniform_int_distribution<int> startingPoint(0, 1);
-        std::uniform_int_distribution<int> characterType(
-            static_cast<int>(NPC::CharacterType::GoodNpc),
-            static_cast<int>(NPC::CharacterType::Monster));
+
+        // Probabilidades de cada tipo de NPC.
+        // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
+        std::discrete_distribution<int> characterType({
+            0.60f,
+            0.25f,
+            0.15f
+        });
+
         g_Sphere.routeIndex =
             static_cast<size_t>(startingPoint(g_RandomEngine));
+
         g_Sphere.type = static_cast<NPC::CharacterType>(
             characterType(g_RandomEngine));
+
         AssignStudentInfo();
+
         g_Sphere.distanceAlongRoute = 0.0f;
         g_Sphere.waitRemaining = 0.0f;
         g_Sphere.position = GetRoutePosition(g_Sphere.routeIndex, 0.0f);
         g_Sphere.turnedBackAtClosedDoor = false;
         g_Sphere.doorExitInProgress = false;
+
         g_CustomerWaiting = false;
         g_MonsterFloorCheckTimer = 0.0f;
         g_MonsterFloorCheckComplete = false;
         g_MonsterPath.clear();
         g_MonsterPathIndex = 0;
+
         g_Sphere.state = SphereState::Outbound;
     }
 
