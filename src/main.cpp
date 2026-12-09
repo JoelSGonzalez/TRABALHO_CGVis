@@ -1391,39 +1391,45 @@ int main(int argc, char* argv[])
                 outputWidth,
                 outputHeight);
         }
-        if(Movement::ShowsInfoText()){
-        if (hasStudentInfo)
+        if (Movement::ShowsInfoText())
         {
-            NPC::CharacterType characterType;
-            if (NPC::GetCharacterType(characterType))
+            if (hasStudentInfo)
             {
-                const char* typeName =
-                    characterType == NPC::CharacterType::GoodNpc
-                    ? "Good NPC"
-                    : "Doppelganger";
-                DebugDisplay::ShowNpcStudentInfo(
-                    window,
-                    typeName,
-                    presentedStudentInfo.name,
-                    presentedStudentInfo.card,
-                    presentedStudentInfo.course);
+                NPC::CharacterType characterType;
+                if (NPC::GetCharacterType(characterType))
+                {
+                    const char* typeName =
+                        characterType == NPC::CharacterType::GoodNpc
+                        ? "Good NPC"
+                        : "Doppelganger";
+                    DebugDisplay::ShowNpcStudentInfo(
+                        window,
+                        typeName,
+                        presentedStudentInfo.name,
+                        presentedStudentInfo.card,
+                        presentedStudentInfo.course);
+                }
             }
-        }
-        if (Movement::ShowsInfoText()){
+
             DebugDisplay::ShowWindowClosedTimerBar(
                 window,
                 WindowBehaviour::GetClosedDuration(),
                 WindowBehaviour::GetClosedDurationLimit());
-            DebugDisplay::ShowKeyPressInfo(window, "Customer wait time: %.0f seconds", callbackContext.customerWaitDuration);
+            DebugDisplay::ShowKeyPressInfo(
+                window,
+                "Customer wait time: %.0f seconds",
+                callbackContext.customerWaitDuration);
             const NPC::CustomerCounters customerCounters =
-            NPC::GetCustomerCounters();
-        DebugDisplay::ShowCustomerCounters(
-            window,
-            customerCounters.goodNpcAccepted,
-            customerCounters.goodNpcRejected,
-            customerCounters.doppelgangerAccepted,
-            customerCounters.doppelgangerRejected);
-        DebugDisplay::ShowFramesPerSecond(window);
+                NPC::GetCustomerCounters();
+            DebugDisplay::ShowCustomerCounters(
+                window,
+                customerCounters.goodNpcAccepted,
+                customerCounters.goodNpcRejected,
+                customerCounters.doppelgangerAccepted,
+                customerCounters.doppelgangerRejected);
+            DebugDisplay::ShowFramesPerSecond(window);
+        }
+
         RenderCrosshairPrompt(
             window,
             interactionHit,

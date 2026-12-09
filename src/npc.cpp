@@ -1352,7 +1352,7 @@ namespace NPC
     bool GetStudentInfo(StudentInfo& source, StudentInfo& presented)
     {
         if (!NPC_SPHERES_ENABLED ||
-            g_Sphere.state == SphereState::Unloaded ||
+            !IsCustomerWaiting() ||
             !g_HasStudentInfo)
         {
             return false;
