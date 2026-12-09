@@ -981,9 +981,9 @@ namespace
         // Probabilidades de cada tipo de NPC.
         // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
         std::discrete_distribution<int> characterType({
-            0.1f,
-            0.75f,
-            0.15f
+            0.65f,
+            0.25f,
+            0.1f
         });
 
         g_Sphere.routeIndex =
@@ -1079,7 +1079,7 @@ namespace
                 if (g_Sphere.waitRemaining <= 0.0f)
                 {
                     if (g_Sphere.type != NPC::CharacterType::Monster)
-                        ++g_CustomerCounters.doorRejectedCount;
+                        NPC::DoorReject();
                     g_Sphere.state = SphereState::Returning;
                 }
             }
@@ -1438,9 +1438,18 @@ namespace NPC
 
     bool ShouldCloseGame()
     {
-        constexpr int REJECTION_THRESHOLD = 1;
-        return g_MonsterCaughtPlayer ||
-               g_CustomerCounters.doorRejectedCount >= REJECTION_THRESHOLD;
+        return IsMonsterCaughtPlayer() || IsGoodNpcRejected();
+    }
+
+    bool IsMonsterCaughtPlayer()
+    {
+        return g_MonsterCaughtPlayer;
+    }
+
+    bool IsGoodNpcRejected()
+    {
+        constexpr unsigned int REJECTION_THRESHOLD = 1;
+        return g_CustomerCounters.goodNpcRejected >= REJECTION_THRESHOLD;
     }
 
     bool IsCustomerWaiting()
@@ -1505,6 +1514,13 @@ namespace NPC
         if(g_CustomerCounters.doppelgangerAccepted  == 3){
             g_MonsterCaughtPlayer = true;
         }
+    }
+
+    void DoorReject()
+    {
+        ++g_CustomerCounters.goodNpcRejected;
+        std::fprintf(stdout, "Customer rejected at door.\n");
+        std::fflush(stdout);
     }
 
     void RenderInteractionTarget(GLint modelUniform)

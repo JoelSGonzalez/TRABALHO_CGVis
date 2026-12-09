@@ -23,7 +23,6 @@ namespace NPC
         unsigned int goodNpcRejected;
         unsigned int doppelgangerAccepted;
         unsigned int doppelgangerRejected;
-        unsigned int doorRejectedCount;
     };
 
     struct StudentInfo
@@ -66,6 +65,8 @@ namespace NPC
     bool GetStudentInfo(StudentInfo& source, StudentInfo& presented);
     CustomerCounters GetCustomerCounters();
     bool ShouldCloseGame();
+    bool IsMonsterCaughtPlayer();
+    bool IsGoodNpcRejected();
     void RenderInteractionTarget(GLint modelUniform);
 
     bool IsCustomerWaiting();
@@ -73,7 +74,8 @@ namespace NPC
     void CycleCustomerWaitDuration();
     float GetSelectedCustomerWaitDuration();
     void ResolveCustomer(bool accepted);
-    
+    void DoorReject();
+
     void TogglePathVisibility();
 }
 
