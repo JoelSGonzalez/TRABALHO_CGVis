@@ -39,7 +39,7 @@ namespace
     float g_CameraDistance = 3.5f;
     glm::vec3 g_CameraPosition = STARTING_POINT;
     bool g_UsePerspectiveProjection = true;
-    bool g_ShowInfoText = true;
+    bool g_ShowInfoText = false;
     bool g_PlayerMovementLocked = false;
     bool g_MouseLookEnabled = true;
     bool g_RightMouseButtonPressed = false;
@@ -335,7 +335,7 @@ namespace Movement
         g_CameraDistance = 3.5f;
         g_CameraPosition = STARTING_POINT;
         g_UsePerspectiveProjection = true;
-        g_ShowInfoText = true;
+        g_ShowInfoText = false;
         g_PlayerMovementLocked = false;
         g_MouseLookEnabled = true;
         g_RightMouseButtonPressed = false;
