@@ -32,6 +32,12 @@ namespace WindowBehaviour
         g_ClosedDuration = 0.0f;
     }
 
+    bool ShouldCloseGame()
+    {
+        return g_ClosedDuration >=
+            WINDOW_CLOSED_DURATION_LIMIT_SECONDS;
+    }
+
     float GetClosedDuration()
     {
         return g_ClosedDuration;

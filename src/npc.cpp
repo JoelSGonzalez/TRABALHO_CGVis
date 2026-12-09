@@ -1224,30 +1224,14 @@ namespace
             g_RenderContext.fogDensity);
     }
 
-    void DrawSphere()
+    void DrawSphereMesh(
+        const glm::vec3& center,
+        const glm::vec3& radii,
+        const glm::vec3& color)
     {
-        PlayerHitbox::EllipsoidShape hitbox;
-        if (!NPC::GetHitbox(hitbox))
-            return;
-
         glUniform1i(
             g_RenderContext.objectIdUniform,
             g_RenderContext.materialColorObjectId);
-        glm::vec3 color;
-        switch (g_Sphere.type)
-        {
-        case NPC::CharacterType::GoodNpc:
-            color = glm::vec3(0.0f, 1.0f, 0.0f);
-            break;
-        case NPC::CharacterType::Doppelganger:
-            color = Movement::ShowsInfoText()
-                ? glm::vec3(1.0f, 1.0f, 0.0f)  // Amarelo: debug
-                : glm::vec3(0.0f, 1.0f, 0.0f); // Verde: normal
-            break;
-        case NPC::CharacterType::Monster:
-            color = glm::vec3(1.0f, 0.0f, 0.0f);
-            break;
-        }
         glUniform3f(
             g_RenderContext.materialColorUniform,
             color.r,
@@ -1264,8 +1248,8 @@ namespace
         glUniform1f(g_RenderContext.fogDensityUniform, 0.0f);
 
         glm::mat4 model(1.0f);
-        model = glm::translate(model, hitbox.center);
-        model = glm::scale(model, hitbox.radii);
+        model = glm::translate(model, center);
+        model = glm::scale(model, radii);
         glUniformMatrix4fv(
             g_RenderContext.modelUniform, 1, GL_FALSE, glm::value_ptr(model));
         glBindVertexArray(g_SphereVertexArray);
@@ -1274,6 +1258,30 @@ namespace
         glUniform1f(
             g_RenderContext.fogDensityUniform,
             g_RenderContext.fogDensity);
+    }
+
+    void DrawSphere()
+    {
+        PlayerHitbox::EllipsoidShape hitbox;
+        if (!NPC::GetHitbox(hitbox))
+            return;
+
+        glm::vec3 color;
+        switch (g_Sphere.type)
+        {
+        case NPC::CharacterType::GoodNpc:
+            color = glm::vec3(0.0f, 1.0f, 0.0f);
+            break;
+        case NPC::CharacterType::Doppelganger:
+            color = Movement::ShowsInfoText()
+                ? glm::vec3(1.0f, 1.0f, 0.0f)
+                : glm::vec3(0.0f, 1.0f, 0.0f);
+            break;
+        case NPC::CharacterType::Monster:
+            color = glm::vec3(1.0f, 0.0f, 0.0f);
+            break;
+        }
+        DrawSphereMesh(hitbox.center, hitbox.radii, color);
     }
 }
 
@@ -1362,6 +1370,20 @@ namespace NPC
         DrawPaths();
         if (NPC_SPHERES_ENABLED)
             DrawSphere();
+    }
+
+    void DrawWindowMonster(const glm::vec3& floorPosition)
+    {
+        if (!NPC_SPHERES_ENABLED)
+            return;
+
+        const PlayerHitbox::EllipsoidShape& hitbox = PlayerHitbox::Get();
+        const glm::vec3 center =
+            floorPosition + glm::vec3(0.0f, hitbox.radii.y, 0.0f);
+        DrawSphereMesh(
+            center,
+            hitbox.radii,
+            glm::vec3(1.0f, 0.0f, 0.0f));
     }
 
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox)

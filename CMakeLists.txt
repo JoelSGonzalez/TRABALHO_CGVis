@@ -28,6 +28,7 @@ set(SOURCES
   src/stb_image.cpp
   src/window_callbacks.cpp
   src/window_behaviour.cpp
+  src/window_threat.cpp
   src/glad.c
 
 )

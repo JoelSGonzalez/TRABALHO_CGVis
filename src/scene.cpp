@@ -18,7 +18,6 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
-
 #include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -92,6 +91,8 @@ namespace Scene
         bool g_EntryDoorOpen = false;
         constexpr float FrontWindowsOpenAngleDegrees = 45.0f;
         constexpr float EntryDoorOpenAngleDegrees = 90.0f;
+        constexpr float FRONT_WINDOW_MONSTER_EXTERIOR_OFFSET = 0.5f;
+        constexpr float SCENE_FLOOR_HEIGHT = 0.0f;
 
         struct SceneObjectInstance
         {
@@ -459,9 +460,11 @@ namespace Scene
                 remainingSnackCount += snack.second;
             if (remainingSnackCount == 0)
                 return false;
-
+            
+            std::uniform_int_distribution<int> itemsTaken(1, remainingSnackCount);
+            int quantity = itemsTaken(GetSnackRandomEngine());
             std::uniform_int_distribution<size_t> distribution(
-                0, remainingSnackCount - 1);
+                0, remainingSnackCount - quantity);
             size_t selectedSnack = distribution(GetSnackRandomEngine());
             for (auto& snack : g_SnackCounts)
             {
@@ -1312,6 +1315,22 @@ namespace Scene
     bool AreFrontWindowsOpen()
     {
         return g_WindowOpenStates[0] && g_WindowOpenStates[1];
+    }
+
+    glm::vec3 GetFrontWindowMonsterSpawnPoint(std::size_t windowIndex)
+    {
+        if (windowIndex >= InteractableWindowCount)
+        {
+            throw std::out_of_range(
+                "Front window monster index is out of range.");
+        }
+
+        const SceneObjectInstance& window =
+            WindowGlassInstances()[windowIndex];
+        return glm::vec3(
+            window.position.x + window.scale.x * 0.5f,
+            SCENE_FLOOR_HEIGHT,
+            window.position.z - FRONT_WINDOW_MONSTER_EXTERIOR_OFFSET);
     }
 
     void ResetInteractiveState()

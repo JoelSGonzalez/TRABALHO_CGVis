@@ -64,6 +64,7 @@ namespace Scene
     void ResetInteractiveState();
     void ToggleFrontWindows();
     bool AreFrontWindowsOpen();
+    glm::vec3 GetFrontWindowMonsterSpawnPoint(std::size_t windowIndex);
     bool FindFloorPointBelow(
         const glm::vec3& origin,
         float maxDistance,
