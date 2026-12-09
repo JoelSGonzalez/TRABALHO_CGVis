@@ -222,7 +222,7 @@ namespace
         {
             caption = "Left-click: Accept  |  Right-click: Reject";
             float secondsRemaining = 0.0f;
-            if (NPC::GetCustomerTimeRemaining(secondsRemaining))
+            if (NPC::GetCustomerTimeRemaining(secondsRemaining) && Movement::ShowsInfoText())
             {
                 char timerText[48] = {};
                 std::snprintf(
@@ -873,20 +873,23 @@ int main(int argc, char* argv[])
                 outputWidth,
                 outputHeight);
         }
-        DebugDisplay::ShowWindowClosedTimerBar(
-            window,
-            WindowBehaviour::GetClosedDuration(),
-            WindowBehaviour::GetClosedDurationLimit());
-        DebugDisplay::ShowKeyPressInfo(window, "Customer wait time: %.0f seconds", callbackContext.customerWaitDuration);
-        const NPC::CustomerCounters customerCounters =
+        if (Movement::ShowsInfoText()){
+            DebugDisplay::ShowWindowClosedTimerBar(
+                window,
+                WindowBehaviour::GetClosedDuration(),
+                WindowBehaviour::GetClosedDurationLimit());
+            DebugDisplay::ShowKeyPressInfo(window, "Customer wait time: %.0f seconds", callbackContext.customerWaitDuration);
+            const NPC::CustomerCounters customerCounters =
             NPC::GetCustomerCounters();
-        DebugDisplay::ShowCustomerCounters(
-            window,
-            customerCounters.goodNpcAccepted,
-            customerCounters.goodNpcRejected,
-            customerCounters.doppelgangerAccepted,
-            customerCounters.doppelgangerRejected);
-        DebugDisplay::ShowFramesPerSecond(window);
+            DebugDisplay::ShowCustomerCounters(
+                window,
+                customerCounters.goodNpcAccepted,
+                customerCounters.goodNpcRejected,
+                customerCounters.doppelgangerAccepted,
+                customerCounters.doppelgangerRejected);
+            DebugDisplay::ShowFramesPerSecond(window);
+        }
+        
         RenderCrosshairPrompt(
             window,
             interactionHit,
