@@ -82,5 +82,16 @@ void TextRendering_PrintMatrixVectorProductDivW(
     float x,
     float y,
     float scale);
+void TextRendering_PrintStringOutlined(
+    GLFWwindow* window,
+    const std::string& str,
+    float x,
+    float y,
+    float scale,
+    float red,
+    float green,
+    float blue,
+    float opacity,
+    float outlineThickness = 1.0f);
 
 #endif
