@@ -980,8 +980,8 @@ namespace
         // Probabilidades de cada tipo de NPC.
         // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
         std::discrete_distribution<int> characterType({
-            0.1f,
-            0.75f,
+            0.6f,
+            0.25f,
             0.15f
         });
 

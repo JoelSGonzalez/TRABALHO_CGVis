@@ -5,6 +5,7 @@
 
 #include "movement.h"
 #include "main_menu.h"
+#include "win_screen.h"
 #include "npc.h"
 #include "player_hitbox.h"
 #include "scene.h"
@@ -48,7 +49,7 @@ namespace WindowCallbacks
                 return;
 
             if (context != nullptr &&
-                context->mainMenuActive &&
+                (context->mainMenuActive || context->winScreenActive) &&
                 key != GLFW_KEY_ESCAPE)
             {
                 return;
@@ -185,6 +186,17 @@ namespace WindowCallbacks
         {
             Context* context = static_cast<Context*>(
                 glfwGetWindowUserPointer(window));
+            if (context != nullptr && context->winScreenActive)
+            {
+                if (button == GLFW_MOUSE_BUTTON_LEFT &&
+                    action == GLFW_PRESS &&
+                    WinScreen::IsMenuButtonHovered(window))
+                {
+                    context->winScreenActive = false;
+                    context->mainMenuActive = true;
+                }
+                return;
+            }
             if (context != nullptr && context->mainMenuActive)
             {
                 if (button == GLFW_MOUSE_BUTTON_LEFT &&

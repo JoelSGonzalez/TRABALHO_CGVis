@@ -20,6 +20,7 @@
 
 #include "debug_display.h"
 #include "main_menu.h"
+#include "win_screen.h"
 #include "matrices.h"
 #include "movement.h"
 #include "npc.h"
@@ -1363,12 +1364,14 @@ int main(int argc, char* argv[])
         "Rendering mode: shadows, half resolution (B cycles modes)\n");
 
     float previousFrameTime = static_cast<float>(glfwGetTime());
+    float gameplayElapsedTime = 0.0f;
     while (!glfwWindowShouldClose(window))
     {
         if (callbackContext.playRequested)
         {
             callbackContext.playRequested = false;
             callbackContext.mainMenuActive = false;
+            callbackContext.winScreenActive = false;
             callbackContext.securityCameraActive = false;
             callbackContext.pcCameraActive = false;
             callbackContext.pcCameraPitchDegrees = -6.0f;
@@ -1387,6 +1390,7 @@ int main(int argc, char* argv[])
             PlayerHitbox::Update(Movement::GetCameraPosition());
             WindowBehaviour::Reset();
             callbackContext.shadowMapsDirty = true;
+            gameplayElapsedTime = 0.0f;
             glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
             previousFrameTime = static_cast<float>(glfwGetTime());
         }
@@ -1394,6 +1398,15 @@ int main(int argc, char* argv[])
         if (callbackContext.mainMenuActive)
         {
             MainMenu::Render(window);
+            glfwSwapBuffers(window);
+            glfwPollEvents();
+            previousFrameTime = static_cast<float>(glfwGetTime());
+            continue;
+        }
+
+        if (callbackContext.winScreenActive)
+        {
+            WinScreen::Render(window);
             glfwSwapBuffers(window);
             glfwPollEvents();
             previousFrameTime = static_cast<float>(glfwGetTime());
@@ -1410,6 +1423,7 @@ int main(int argc, char* argv[])
         const float deltaTime =
             std::min(currentFrameTime - previousFrameTime, 0.1f);
         previousFrameTime = currentFrameTime;
+        gameplayElapsedTime += deltaTime;
 
         WindowBehaviour::Update(
             deltaTime, Scene::AreFrontWindowsOpen());
@@ -1430,6 +1444,24 @@ int main(int argc, char* argv[])
             Movement::SetMouseLookEnabled(false);
             glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
             MainMenu::Render(window);
+            glfwSwapBuffers(window);
+            glfwPollEvents();
+            previousFrameTime = static_cast<float>(glfwGetTime());
+            continue;
+        }
+        constexpr float WIN_TIME_SECONDS = 120.0f;
+        if (gameplayElapsedTime >= WIN_TIME_SECONDS)
+        {
+            callbackContext.winScreenActive = true;
+            callbackContext.securityCameraActive = false;
+            callbackContext.pcCameraActive = false;
+            callbackContext.computerInterfaceButton =
+                WindowCallbacks::ComputerInterfaceButton::None;
+            callbackContext.computerInterfaceShowingInfo = false;
+            callbackContext.cameraExitKeyDown = false;
+            Movement::SetMouseLookEnabled(false);
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+            WinScreen::Render(window);
             glfwSwapBuffers(window);
             glfwPollEvents();
             previousFrameTime = static_cast<float>(glfwGetTime());
