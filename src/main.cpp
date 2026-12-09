@@ -31,6 +31,7 @@
 #include "text_rendering.h"
 #include "window_behaviour.h"
 #include "window_callbacks.h"
+#include "window_threat.h"
 
 namespace
 {
@@ -1376,6 +1377,7 @@ int main(int argc, char* argv[])
 
             Scene::ResetInteractiveState();
             NPC::ResetForNewGame();
+            WindowThreat::Reset();
             callbackContext.customerWaitDuration =
                 NPC::GetSelectedCustomerWaitDuration();
             Movement::ResetForNewGame();
@@ -1409,8 +1411,12 @@ int main(int argc, char* argv[])
 
         WindowBehaviour::Update(
             deltaTime, Scene::AreFrontWindowsOpen());
+        WindowThreat::Update(
+            deltaTime, Scene::AreFrontWindowsOpen());
         NPC::Update(deltaTime);
-        if (NPC::ShouldCloseGame())
+        if (NPC::ShouldCloseGame() ||
+            WindowBehaviour::ShouldCloseGame() ||
+            WindowThreat::ShouldCloseGame())
         {
             callbackContext.mainMenuActive = true;
             callbackContext.securityCameraActive = false;
@@ -1608,6 +1614,9 @@ int main(int argc, char* argv[])
         if (!cameraViewActive)
             Scene::RenderHeldSnack(view, uniforms);
         NPC::Draw();
+        glm::vec3 windowMonsterFloorPosition;
+        if (WindowThreat::GetMonsterPosition(windowMonsterFloorPosition))
+            NPC::DrawWindowMonster(windowMonsterFloorPosition);
         if (!cameraViewActive)
         {
             RenderInteractionMask(

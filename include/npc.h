@@ -59,6 +59,7 @@ namespace NPC
     void ResetForNewGame();
     void Update(float deltaTime);
     void Draw();
+    void DrawWindowMonster(const glm::vec3& floorPosition);
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
     bool GetCharacterType(CharacterType& type);
     bool GetStudentInfo(StudentInfo& source, StudentInfo& presented);
