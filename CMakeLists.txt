@@ -27,6 +27,7 @@ set(SOURCES
   src/textrendering.cpp
   src/tiny_obj_loader.cpp
   src/stb_image.cpp
+  src/miniaudio.c
   src/window_callbacks.cpp
   src/window_behaviour.cpp
   src/window_threat.cpp

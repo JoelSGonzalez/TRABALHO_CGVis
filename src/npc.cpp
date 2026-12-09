@@ -981,8 +981,8 @@ namespace
         // Probabilidades de cada tipo de NPC.
         // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
         std::discrete_distribution<int> characterType({
-            0.6f,
-            0.25f,
+            0.1f,
+            0.75f,
             0.15f
         });
 
@@ -1077,7 +1077,11 @@ namespace
             {
                 g_Sphere.waitRemaining -= deltaTime;
                 if (g_Sphere.waitRemaining <= 0.0f)
+                {
+                    if (g_Sphere.type != NPC::CharacterType::Monster)
+                        ++g_CustomerCounters.doorRejectedCount;
                     g_Sphere.state = SphereState::Returning;
+                }
             }
         }
         else if (g_Sphere.state == SphereState::Returning)
@@ -1434,7 +1438,9 @@ namespace NPC
 
     bool ShouldCloseGame()
     {
-        return g_MonsterCaughtPlayer;
+        constexpr int REJECTION_THRESHOLD = 1;
+        return g_MonsterCaughtPlayer ||
+               g_CustomerCounters.doorRejectedCount >= REJECTION_THRESHOLD;
     }
 
     bool IsCustomerWaiting()

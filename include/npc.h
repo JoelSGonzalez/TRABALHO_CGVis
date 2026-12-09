@@ -23,6 +23,7 @@ namespace NPC
         unsigned int goodNpcRejected;
         unsigned int doppelgangerAccepted;
         unsigned int doppelgangerRejected;
+        unsigned int doorRejectedCount;
     };
 
     struct StudentInfo
