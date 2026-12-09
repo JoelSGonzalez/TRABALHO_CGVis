@@ -96,6 +96,106 @@ GLuint texttexture_id;
 GLint textColorUniform;
 GLint solidColorUniform;
 
+namespace
+{
+    uint32_t DecodeUtf8Codepoint(const std::string& text, size_t& offset)
+    {
+        const size_t start = offset;
+        const unsigned char first =
+            static_cast<unsigned char>(text[offset++]);
+        if (first < 0x80)
+            return first;
+
+        size_t continuationCount = 0;
+        uint32_t codepoint = 0;
+        if ((first & 0xE0) == 0xC0)
+        {
+            continuationCount = 1;
+            codepoint = first & 0x1F;
+        }
+        else if ((first & 0xF0) == 0xE0)
+        {
+            continuationCount = 2;
+            codepoint = first & 0x0F;
+        }
+        else if ((first & 0xF8) == 0xF0)
+        {
+            continuationCount = 3;
+            codepoint = first & 0x07;
+        }
+        else
+        {
+            return '?';
+        }
+
+        if (start + continuationCount >= text.size())
+            return '?';
+
+        for (size_t index = 0; index < continuationCount; ++index)
+        {
+            const unsigned char continuation =
+                static_cast<unsigned char>(text[offset]);
+            if ((continuation & 0xC0) != 0x80)
+            {
+                offset = start + 1;
+                return '?';
+            }
+            codepoint =
+                (codepoint << 6) | static_cast<uint32_t>(continuation & 0x3F);
+            ++offset;
+        }
+
+        return codepoint;
+    }
+
+    uint32_t GetFontCodepoint(uint32_t codepoint)
+    {
+        switch (codepoint)
+        {
+        case 0x00C0: case 0x00C1: case 0x00C2: case 0x00C3: case 0x00C4:
+        case 0x00E0: case 0x00E1: case 0x00E2: case 0x00E3: case 0x00E4:
+            return codepoint < 0x00E0 ? 'A' : 'a';
+        case 0x00C7:
+            return 'C';
+        case 0x00E7:
+            return 'c';
+        case 0x00C8: case 0x00C9: case 0x00CA: case 0x00CB:
+        case 0x00E8: case 0x00E9: case 0x00EA: case 0x00EB:
+            return codepoint < 0x00E0 ? 'E' : 'e';
+        case 0x00CC: case 0x00CD: case 0x00CE: case 0x00CF:
+        case 0x00EC: case 0x00ED: case 0x00EE: case 0x00EF:
+            return codepoint < 0x00E0 ? 'I' : 'i';
+        case 0x00D1:
+            return 'N';
+        case 0x00F1:
+            return 'n';
+        case 0x00D2: case 0x00D3: case 0x00D4: case 0x00D5: case 0x00D6:
+        case 0x00F2: case 0x00F3: case 0x00F4: case 0x00F5: case 0x00F6:
+            return codepoint < 0x00E0 ? 'O' : 'o';
+        case 0x00D9: case 0x00DA: case 0x00DB: case 0x00DC:
+        case 0x00F9: case 0x00FA: case 0x00FB: case 0x00FC:
+            return codepoint < 0x00E0 ? 'U' : 'u';
+        case 0x00DD:
+            return 'Y';
+        case 0x00FD: case 0x00FF:
+            return 'y';
+        default:
+            return codepoint;
+        }
+    }
+
+    texture_glyph_t* FindTextGlyph(uint32_t codepoint)
+    {
+        const uint32_t fontCodepoint = GetFontCodepoint(codepoint);
+        for (size_t index = 0; index < dejavufont.glyphs_count; ++index)
+        {
+            if (dejavufont.glyphs[index].codepoint == fontCodepoint)
+                return &dejavufont.glyphs[index];
+        }
+        return 0;
+    }
+}
+
 void TextRendering_Init()
 {
     GLuint sampler;
@@ -193,18 +293,10 @@ void TextRendering_PrintStringColored(
     float sx = scale / width;
     float sy = scale / height;
 
-    for (size_t i = 0; i < str.size(); i++)
+    for (size_t i = 0; i < str.size();)
     {
-        // Find the glyph for the character we are looking for
-        texture_glyph_t *glyph = 0;
-        for (size_t j = 0; j < dejavufont.glyphs_count; ++j)
-        {
-            if (dejavufont.glyphs[j].codepoint == (uint32_t)str[i])
-            {
-                glyph = &dejavufont.glyphs[j];
-                break;
-            }
-        }
+        const uint32_t codepoint = DecodeUtf8Codepoint(str, i);
+        texture_glyph_t* glyph = FindTextGlyph(codepoint);
         if (!glyph) {
             continue;
         }
@@ -267,18 +359,10 @@ float TextRendering_StringWidth(
 
     const float sx = scale * textscale / width;
     float textWidth = 0.0f;
-    for (size_t i = 0; i < text.size(); ++i)
+    for (size_t i = 0; i < text.size();)
     {
-        texture_glyph_t* glyph = 0;
-        for (size_t j = 0; j < dejavufont.glyphs_count; ++j)
-        {
-            if (dejavufont.glyphs[j].codepoint ==
-                static_cast<uint32_t>(text[i]))
-            {
-                glyph = &dejavufont.glyphs[j];
-                break;
-            }
-        }
+        const uint32_t codepoint = DecodeUtf8Codepoint(text, i);
+        texture_glyph_t* glyph = FindTextGlyph(codepoint);
         if (glyph == 0)
             continue;
 

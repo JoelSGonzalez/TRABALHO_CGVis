@@ -56,8 +56,12 @@ namespace WindowCallbacks
             {
                 context->securityCameraActive = false;
                 context->pcCameraActive = false;
+                context->computerInterfaceButton =
+                    ComputerInterfaceButton::None;
+                context->computerInterfaceShowingInfo = false;
                 context->cameraExitKeyDown = true;
                 Movement::SetMouseLookEnabled(true);
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
                 return;
             }
 
@@ -166,15 +170,43 @@ namespace WindowCallbacks
         {
             Movement::MouseButtonCallback(window, button, action, mods);
 
+            Context* context = static_cast<Context*>(
+                glfwGetWindowUserPointer(window));
+            if (context != nullptr && context->pcCameraActive)
+            {
+                if (button == GLFW_MOUSE_BUTTON_LEFT &&
+                    action == GLFW_PRESS &&
+                    context->computerInterfaceButton ==
+                        ComputerInterfaceButton::OuterCamera)
+                {
+                    context->pcCameraActive = false;
+                    context->securityCameraActive = true;
+                    context->computerInterfaceButton =
+                        ComputerInterfaceButton::None;
+                    context->computerInterfaceShowingInfo = false;
+                    Movement::SetMouseLookEnabled(false);
+                    glfwSetInputMode(
+                        window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+                }
+                else if (
+                    button == GLFW_MOUSE_BUTTON_LEFT &&
+                    action == GLFW_PRESS &&
+                    context->computerInterfaceButton ==
+                        ComputerInterfaceButton::DisplayInfo)
+                {
+                    context->computerInterfaceShowingInfo = true;
+                    context->computerInterfaceButton =
+                        ComputerInterfaceButton::None;
+                }
+                return;
+            }
+
             if ((button != GLFW_MOUSE_BUTTON_LEFT &&
                  button != GLFW_MOUSE_BUTTON_RIGHT) ||
                 action != GLFW_PRESS)
             {
                 return;
             }
-
-            Context* context = static_cast<Context*>(
-                glfwGetWindowUserPointer(window));
 
             if (context != nullptr &&
                 (context->securityCameraActive || context->pcCameraActive))
@@ -192,7 +224,12 @@ namespace WindowCallbacks
                 context != nullptr)
             {
                 context->pcCameraActive = true;
+                context->computerInterfaceButton =
+                    ComputerInterfaceButton::None;
+                context->computerInterfaceShowingInfo = false;
                 Movement::SetMouseLookEnabled(false);
+                glfwSetInputMode(
+                    window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
             }
             else if (
                 context != nullptr &&
@@ -216,6 +253,8 @@ namespace WindowCallbacks
           shadowMapsDirty(false),
           securityCameraActive(false),
           pcCameraActive(false),
+          computerInterfaceButton(ComputerInterfaceButton::None),
+          computerInterfaceShowingInfo(false),
           cameraExitKeyDown(false),
           testFeaturesEnabled(false),
           customerWaitDuration(NPC::GetSelectedCustomerWaitDuration())

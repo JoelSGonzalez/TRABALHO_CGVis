@@ -8,6 +8,13 @@ struct GLFWwindow;
 
 namespace WindowCallbacks
 {
+    enum class ComputerInterfaceButton
+    {
+        None,
+        OuterCamera,
+        DisplayInfo
+    };
+
     enum class RenderMode
     {
         ShadowsFullResolution,
@@ -24,6 +31,8 @@ namespace WindowCallbacks
         bool shadowMapsDirty;
         bool securityCameraActive;
         bool pcCameraActive;
+        ComputerInterfaceButton computerInterfaceButton;
+        bool computerInterfaceShowingInfo;
         bool cameraExitKeyDown;
         bool testFeaturesEnabled;
         double customerWaitDuration;

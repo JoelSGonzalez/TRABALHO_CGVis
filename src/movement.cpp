@@ -313,6 +313,7 @@ namespace Movement
     void SetMouseLookEnabled(bool enabled)
     {
         g_MouseLookEnabled = enabled;
+        g_CursorPositionInitialized = false;
     }
 
     void SetPlayerMovementLocked(bool locked)

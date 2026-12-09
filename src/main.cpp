@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -9,8 +10,10 @@
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <glm/geometric.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/vec2.hpp>
 
 #include "debug_display.h"
 #include "matrices.h"
@@ -36,6 +39,15 @@ namespace
     const glm::vec3 CorridorCameraPosition(11.85f, 2.45f, -8.85f);
     const glm::vec3 CorridorCameraWallEdgeTarget(
         7.0765f, 1.4f, -5.5106f);
+    constexpr float ComputerInterfaceDepthOffset = 0.0003f;
+    constexpr float OuterCameraButtonMinU = 0.12f;
+    constexpr float OuterCameraButtonMaxU = 0.88f;
+    constexpr float OuterCameraButtonMinV = 0.58f;
+    constexpr float OuterCameraButtonMaxV = 0.80f;
+    constexpr float DisplayInfoButtonMinU = 0.12f;
+    constexpr float DisplayInfoButtonMaxU = 0.88f;
+    constexpr float DisplayInfoButtonMinV = 0.22f;
+    constexpr float DisplayInfoButtonMaxV = 0.44f;
 
     struct RenderTarget
     {
@@ -63,6 +75,424 @@ namespace
         GLint viewportSize;
         GLint thicknessPixels;
     };
+
+    struct ComputerInterfaceRenderer
+    {
+        GLuint id;
+        GLuint vertexArray;
+        GLuint vertexBuffer;
+        GLint view;
+        GLint projection;
+        GLint color;
+    };
+
+    glm::vec3 GetComputerScreenPoint(
+        const Scene::Bounds& bounds,
+        float u,
+        float v,
+        float depthOffset)
+    {
+        return glm::vec3(
+            bounds.min.x + (bounds.max.x - bounds.min.x) * u,
+            bounds.min.y + (bounds.max.y - bounds.min.y) * v,
+            bounds.max.z + depthOffset);
+    }
+
+    ComputerInterfaceRenderer CreateComputerInterfaceRenderer()
+    {
+        const std::string vertexPath =
+            ProjectPaths::Resolve("src/computer_interface_vertex.glsl");
+        const std::string fragmentPath =
+            ProjectPaths::Resolve("src/computer_interface_fragment.glsl");
+        const GLuint vertexShader =
+            ShaderProgram::LoadShaderVertex(vertexPath.c_str());
+        const GLuint fragmentShader =
+            ShaderProgram::LoadShaderFragment(fragmentPath.c_str());
+        ComputerInterfaceRenderer renderer = {};
+        renderer.id = ShaderProgram::CreateGpuProgram(
+            vertexShader, fragmentShader);
+        renderer.view = glGetUniformLocation(renderer.id, "view");
+        renderer.projection =
+            glGetUniformLocation(renderer.id, "projection");
+        renderer.color =
+            glGetUniformLocation(renderer.id, "interface_color");
+
+        glGenVertexArrays(1, &renderer.vertexArray);
+        glGenBuffers(1, &renderer.vertexBuffer);
+        glBindVertexArray(renderer.vertexArray);
+        glBindBuffer(GL_ARRAY_BUFFER, renderer.vertexBuffer);
+        glBufferData(
+            GL_ARRAY_BUFFER,
+            18 * sizeof(float),
+            nullptr,
+            GL_DYNAMIC_DRAW);
+        glVertexAttribPointer(
+            0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
+        glEnableVertexAttribArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindVertexArray(0);
+        return renderer;
+    }
+
+    void DrawComputerInterfaceRectangle(
+        const ComputerInterfaceRenderer& renderer,
+        const Scene::Bounds& bounds,
+        float minU,
+        float minV,
+        float maxU,
+        float maxV,
+        float depthOffset,
+        const glm::vec3& color)
+    {
+        const glm::vec3 bottomLeft =
+            GetComputerScreenPoint(bounds, minU, minV, depthOffset);
+        const glm::vec3 bottomRight =
+            GetComputerScreenPoint(bounds, maxU, minV, depthOffset);
+        const glm::vec3 topRight =
+            GetComputerScreenPoint(bounds, maxU, maxV, depthOffset);
+        const glm::vec3 topLeft =
+            GetComputerScreenPoint(bounds, minU, maxV, depthOffset);
+        const float vertices[] = {
+            bottomLeft.x, bottomLeft.y, bottomLeft.z,
+            bottomRight.x, bottomRight.y, bottomRight.z,
+            topRight.x, topRight.y, topRight.z,
+            bottomLeft.x, bottomLeft.y, bottomLeft.z,
+            topRight.x, topRight.y, topRight.z,
+            topLeft.x, topLeft.y, topLeft.z
+        };
+
+        glBindBuffer(GL_ARRAY_BUFFER, renderer.vertexBuffer);
+        glBufferSubData(
+            GL_ARRAY_BUFFER, 0, sizeof(vertices), vertices);
+        glUniform3f(renderer.color, color.r, color.g, color.b);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+    }
+
+    void RenderComputerInterface(
+        const ComputerInterfaceRenderer& renderer,
+        const Scene::Bounds& bounds,
+        const glm::mat4& view,
+        const glm::mat4& projection,
+        bool showingInfoPage,
+        WindowCallbacks::ComputerInterfaceButton hoveredButton)
+    {
+        glEnable(GL_DEPTH_TEST);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LEQUAL);
+        glUseProgram(renderer.id);
+        glUniformMatrix4fv(
+            renderer.view, 1, GL_FALSE, glm::value_ptr(view));
+        glUniformMatrix4fv(
+            renderer.projection, 1, GL_FALSE, glm::value_ptr(projection));
+        glBindVertexArray(renderer.vertexArray);
+
+        DrawComputerInterfaceRectangle(
+            renderer,
+            bounds,
+            0.0f,
+            0.0f,
+            1.0f,
+            1.0f,
+            ComputerInterfaceDepthOffset,
+            glm::vec3(
+                136.0f / 255.0f,
+                191.0f / 255.0f,
+                252.0f / 255.0f));
+        if (!showingInfoPage)
+        {
+            const glm::vec3 outerCameraColor =
+                hoveredButton ==
+                    WindowCallbacks::ComputerInterfaceButton::OuterCamera
+                ? glm::vec3(0.08f, 0.34f, 0.62f)
+                : glm::vec3(0.06f, 0.24f, 0.44f);
+            DrawComputerInterfaceRectangle(
+                renderer,
+                bounds,
+                OuterCameraButtonMinU,
+                OuterCameraButtonMinV,
+                OuterCameraButtonMaxU,
+                OuterCameraButtonMaxV,
+                ComputerInterfaceDepthOffset + 0.0001f,
+                outerCameraColor);
+            const glm::vec3 displayInfoColor =
+                hoveredButton ==
+                    WindowCallbacks::ComputerInterfaceButton::DisplayInfo
+                ? glm::vec3(0.30f, 0.39f, 0.50f)
+                : glm::vec3(0.23f, 0.31f, 0.41f);
+            DrawComputerInterfaceRectangle(
+                renderer,
+                bounds,
+                DisplayInfoButtonMinU,
+                DisplayInfoButtonMinV,
+                DisplayInfoButtonMaxU,
+                DisplayInfoButtonMaxV,
+                ComputerInterfaceDepthOffset + 0.0001f,
+                displayInfoColor);
+        }
+
+        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glUseProgram(0);
+        glDepthFunc(GL_LESS);
+    }
+
+    bool ProjectToNdc(
+        const glm::vec3& point,
+        const glm::mat4& view,
+        const glm::mat4& projection,
+        glm::vec2& ndc)
+    {
+        const glm::vec4 clip =
+            projection * view * glm::vec4(point, 1.0f);
+        if (clip.w <= 1e-6f)
+            return false;
+
+        ndc = glm::vec2(clip.x / clip.w, clip.y / clip.w);
+        return true;
+    }
+
+    void RenderComputerInterfaceLabels(
+        GLFWwindow* window,
+        const Scene::Bounds& bounds,
+        const glm::mat4& view,
+        const glm::mat4& projection,
+        bool showingInfoPage,
+        bool hasStudentInfo,
+        const NPC::StudentInfo& studentInfo)
+    {
+        int windowWidth = 0;
+        int windowHeight = 0;
+        glfwGetWindowSize(window, &windowWidth, &windowHeight);
+        if (windowWidth <= 0 || windowHeight <= 0)
+            return;
+
+        const float labelDepth =
+            ComputerInterfaceDepthOffset + 0.0002f;
+        if (showingInfoPage)
+        {
+            std::string lines[3];
+            size_t lineCount = 0;
+            if (hasStudentInfo)
+            {
+                lines[lineCount++] = "Name: " + studentInfo.name;
+                lines[lineCount++] = "Card: " + studentInfo.card;
+                lines[lineCount++] = "Course: " + studentInfo.course;
+            }
+            else
+            {
+                lines[lineCount++] = "No customer info available";
+            }
+
+            const glm::vec3 leftPoint = GetComputerScreenPoint(
+                bounds, 0.08f, 0.5f, labelDepth);
+            const glm::vec3 rightPoint = GetComputerScreenPoint(
+                bounds, 0.92f, 0.5f, labelDepth);
+            const glm::vec3 topPoint = GetComputerScreenPoint(
+                bounds, 0.5f, 0.9f, labelDepth);
+            const glm::vec3 bottomPoint = GetComputerScreenPoint(
+                bounds, 0.5f, 0.1f, labelDepth);
+            glm::vec2 leftNdc;
+            glm::vec2 rightNdc;
+            glm::vec2 topNdc;
+            glm::vec2 bottomNdc;
+            if (!ProjectToNdc(leftPoint, view, projection, leftNdc) ||
+                !ProjectToNdc(rightPoint, view, projection, rightNdc) ||
+                !ProjectToNdc(topPoint, view, projection, topNdc) ||
+                !ProjectToNdc(bottomPoint, view, projection, bottomNdc))
+            {
+                return;
+            }
+
+            float widestLine = 0.0f;
+            for (size_t index = 0; index < lineCount; ++index)
+            {
+                widestLine = std::max(
+                    widestLine,
+                    TextRendering_StringWidth(window, lines[index], 1.0f));
+            }
+            const float availableWidth =
+                std::abs(rightNdc.x - leftNdc.x) * 0.86f;
+            const float availableHeight =
+                std::abs(topNdc.y - bottomNdc.y) * 0.82f;
+            const float baseLineHeight = TextRendering_LineHeight(window);
+            if (widestLine <= 0.0f || baseLineHeight <= 0.0f)
+                return;
+
+            const float scale = std::min(
+                1.0f,
+                std::min(
+                    availableWidth / widestLine,
+                    availableHeight /
+                        (baseLineHeight * static_cast<float>(lineCount))));
+            if (scale <= 0.0f)
+                return;
+
+            const float lineHeight = baseLineHeight * scale;
+            const float firstLineY =
+                (topNdc.y + bottomNdc.y) * 0.5f +
+                lineHeight * (static_cast<float>(lineCount) - 1.0f) *
+                    0.5f;
+            const float textX =
+                std::min(leftNdc.x, rightNdc.x) +
+                std::abs(rightNdc.x - leftNdc.x) * 0.07f;
+            for (size_t index = 0; index < lineCount; ++index)
+            {
+                TextRendering_PrintStringColored(
+                    window,
+                    lines[index],
+                    textX,
+                    firstLineY - lineHeight * static_cast<float>(index),
+                    scale,
+                    0.04f,
+                    0.06f,
+                    0.10f,
+                    1.0f);
+            }
+            return;
+        }
+
+        const float labelDefinitions[][4] = {
+            {
+                OuterCameraButtonMinU,
+                OuterCameraButtonMinV,
+                OuterCameraButtonMaxU,
+                OuterCameraButtonMaxV
+            },
+            {
+                DisplayInfoButtonMinU,
+                DisplayInfoButtonMinV,
+                DisplayInfoButtonMaxU,
+                DisplayInfoButtonMaxV
+            }
+        };
+        const char* labels[] = { "Outer camera", "Display info" };
+
+        for (std::size_t index = 0; index < 2; ++index)
+        {
+            const float* button = labelDefinitions[index];
+            const float centerU = (button[0] + button[2]) * 0.5f;
+            const float centerV = (button[1] + button[3]) * 0.5f;
+            const glm::vec3 center = GetComputerScreenPoint(
+                bounds, centerU, centerV, labelDepth);
+            const glm::vec3 bottom = GetComputerScreenPoint(
+                bounds, centerU, button[1], labelDepth);
+            const glm::vec3 top = GetComputerScreenPoint(
+                bounds, centerU, button[3], labelDepth);
+            glm::vec2 centerNdc;
+            glm::vec2 bottomNdc;
+            glm::vec2 topNdc;
+            if (!ProjectToNdc(center, view, projection, centerNdc) ||
+                !ProjectToNdc(bottom, view, projection, bottomNdc) ||
+                !ProjectToNdc(top, view, projection, topNdc))
+            {
+                continue;
+            }
+
+            const float projectedButtonHeight =
+                std::abs(topNdc.y - bottomNdc.y);
+            const float baseLineHeight = TextRendering_LineHeight(window);
+            if (projectedButtonHeight <= 0.0f ||
+                baseLineHeight <= 0.0f)
+            {
+                continue;
+            }
+            const float scale = std::min(
+                1.5f,
+                projectedButtonHeight * 0.52f / baseLineHeight);
+            if (scale <= 0.05f)
+                continue;
+            const float textWidth = TextRendering_StringWidth(
+                window, labels[index], scale);
+            const float lineHeight =
+                TextRendering_LineHeight(window) * scale;
+            TextRendering_PrintStringColored(
+                window,
+                labels[index],
+                centerNdc.x - textWidth * 0.5f,
+                centerNdc.y - lineHeight * 0.25f,
+                scale,
+                1.0f,
+                1.0f,
+                1.0f,
+                1.0f);
+        }
+    }
+
+    WindowCallbacks::ComputerInterfaceButton GetComputerInterfaceButton(
+        GLFWwindow* window,
+        const Scene::Bounds& bounds,
+        const glm::vec3& cameraPosition,
+        const glm::mat4& view,
+        const glm::mat4& projection,
+        bool showingInfoPage)
+    {
+        if (showingInfoPage)
+            return WindowCallbacks::ComputerInterfaceButton::None;
+
+        int windowWidth = 0;
+        int windowHeight = 0;
+        glfwGetWindowSize(window, &windowWidth, &windowHeight);
+        if (windowWidth <= 0 || windowHeight <= 0)
+            return WindowCallbacks::ComputerInterfaceButton::None;
+
+        double cursorX = 0.0;
+        double cursorY = 0.0;
+        glfwGetCursorPos(window, &cursorX, &cursorY);
+        const float ndcX =
+            2.0f * static_cast<float>(cursorX) / windowWidth - 1.0f;
+        const float ndcY =
+            1.0f - 2.0f * static_cast<float>(cursorY) / windowHeight;
+        const glm::mat4 inverseViewProjection =
+            glm::inverse(projection * view);
+        glm::vec4 farWorld = inverseViewProjection *
+            glm::vec4(ndcX, ndcY, 1.0f, 1.0f);
+        if (std::abs(farWorld.w) <= 1e-6f)
+            return WindowCallbacks::ComputerInterfaceButton::None;
+        farWorld /= farWorld.w;
+
+        const glm::vec3 ray = glm::vec3(farWorld) - cameraPosition;
+        const float rayLength = glm::length(ray);
+        if (rayLength <= 1e-6f)
+            return WindowCallbacks::ComputerInterfaceButton::None;
+        const glm::vec3 rayDirection = ray / rayLength;
+        if (rayDirection.z >= -1e-6f)
+            return WindowCallbacks::ComputerInterfaceButton::None;
+
+        const float interfaceZ =
+            bounds.max.z + ComputerInterfaceDepthOffset + 0.0001f;
+        const float distance =
+            (interfaceZ - cameraPosition.z) / rayDirection.z;
+        if (distance < 0.0f)
+            return WindowCallbacks::ComputerInterfaceButton::None;
+
+        const glm::vec3 point =
+            cameraPosition + distance * rayDirection;
+        if (point.x < bounds.min.x || point.x > bounds.max.x ||
+            point.y < bounds.min.y || point.y > bounds.max.y)
+        {
+            return WindowCallbacks::ComputerInterfaceButton::None;
+        }
+
+        const float u =
+            (point.x - bounds.min.x) / (bounds.max.x - bounds.min.x);
+        const float v =
+            (point.y - bounds.min.y) / (bounds.max.y - bounds.min.y);
+        if (u >= OuterCameraButtonMinU &&
+            u <= OuterCameraButtonMaxU &&
+            v >= OuterCameraButtonMinV &&
+            v <= OuterCameraButtonMaxV)
+        {
+            return WindowCallbacks::ComputerInterfaceButton::OuterCamera;
+        }
+        if (u >= DisplayInfoButtonMinU &&
+            u <= DisplayInfoButtonMaxU &&
+            v >= DisplayInfoButtonMinV &&
+            v <= DisplayInfoButtonMaxV)
+        {
+            return WindowCallbacks::ComputerInterfaceButton::DisplayInfo;
+        }
+        return WindowCallbacks::ComputerInterfaceButton::None;
+    }
 
     InteractionMaskProgram CreateInteractionMaskProgram()
     {
@@ -222,7 +652,7 @@ namespace
         {
             caption = "Left-click: Accept  |  Right-click: Reject";
             float secondsRemaining = 0.0f;
-            if (NPC::GetCustomerTimeRemaining(secondsRemaining))
+            if (NPC::GetCustomerTimeRemaining(secondsRemaining)&& Movement::ShowsInfoText())
             {
                 char timerText[48] = {};
                 std::snprintf(
@@ -232,6 +662,7 @@ namespace
                     static_cast<int>(std::ceil(secondsRemaining)));
                 status = timerText;
             }
+
         }
         else if (
             hit.target == Scene::InteractionTarget::Wardrobe ||
@@ -319,7 +750,7 @@ namespace
                 1.0f);
         }
 
-        const float captionScale = 0.8f;
+        const float captionScale = 2.8f;
         const float captionWidth =
             TextRendering_StringWidth(window, caption, captionScale);
         const float statusWidth = status.empty()
@@ -656,6 +1087,8 @@ int main(int argc, char* argv[])
             glm::dot(fallbackUp, pcCameraFront) * pcCameraFront;
     }
     pcCameraUp = glm::normalize(pcCameraUp);
+    const Scene::Bounds computerScreenBounds =
+        Scene::GetComputerScreenBounds();
     const ShaderProgram::Uniforms& uniforms = shaderProgram.uniforms;
     const NPC::RenderContext npcRenderContext = {
         uniforms.model,
@@ -707,6 +1140,8 @@ int main(int argc, char* argv[])
         Scene::LoadModel(argv[1]);
 
     TextRendering_Init();
+    const ComputerInterfaceRenderer computerInterfaceRenderer =
+        CreateComputerInterfaceRenderer();
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
@@ -835,6 +1270,27 @@ int main(int argc, char* argv[])
                 left, right, bottom, top, nearPlane, farPlane);
         }
 
+        NPC::StudentInfo sourceStudentInfo;
+        NPC::StudentInfo presentedStudentInfo;
+        const bool hasStudentInfo =
+            NPC::GetStudentInfo(sourceStudentInfo, presentedStudentInfo);
+        if (callbackContext.pcCameraActive)
+        {
+            callbackContext.computerInterfaceButton =
+                GetComputerInterfaceButton(
+                    window,
+                    computerScreenBounds,
+                    cameraPosition,
+                    view,
+                    projection,
+                    callbackContext.computerInterfaceShowingInfo);
+        }
+        else
+        {
+            callbackContext.computerInterfaceButton =
+                WindowCallbacks::ComputerInterfaceButton::None;
+        }
+
         glUniformMatrix4fv(
             uniforms.view, 1, GL_FALSE, glm::value_ptr(view));
         glUniformMatrix4fv(
@@ -867,6 +1323,17 @@ int main(int argc, char* argv[])
         ShadowMapping::BindForSceneRendering(shadowResources, uniforms);
 
         Scene::Render(view, uniforms, textureImage0);
+        if (callbackContext.pcCameraActive)
+        {
+            RenderComputerInterface(
+                computerInterfaceRenderer,
+                computerScreenBounds,
+                view,
+                projection,
+                callbackContext.computerInterfaceShowingInfo,
+                callbackContext.computerInterfaceButton);
+            glUseProgram(shaderProgram.id);
+        }
         if (!cameraViewActive)
             Scene::RenderHeldSnack(view, uniforms);
         NPC::Draw();
@@ -899,6 +1366,17 @@ int main(int argc, char* argv[])
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, outputWidth, outputHeight);
+        if (callbackContext.pcCameraActive)
+        {
+            RenderComputerInterfaceLabels(
+                window,
+                computerScreenBounds,
+                view,
+                projection,
+                callbackContext.computerInterfaceShowingInfo,
+                hasStudentInfo,
+                sourceStudentInfo);
+        }
         if (!cameraViewActive &&
             interactionHit.target != Scene::InteractionTarget::None)
         {
@@ -908,6 +1386,24 @@ int main(int argc, char* argv[])
                 interactionCompositeProgram,
                 outputWidth,
                 outputHeight);
+        }
+        if(Movement::ShowsInfoText()){
+        if (hasStudentInfo)
+        {
+            NPC::CharacterType characterType;
+            if (NPC::GetCharacterType(characterType))
+            {
+                const char* typeName =
+                    characterType == NPC::CharacterType::GoodNpc
+                    ? "Good NPC"
+                    : "Doppelganger";
+                DebugDisplay::ShowNpcStudentInfo(
+                    window,
+                    typeName,
+                    presentedStudentInfo.name,
+                    presentedStudentInfo.card,
+                    presentedStudentInfo.course);
+            }
         }
         DebugDisplay::ShowWindowClosedTimerBar(
             window,
@@ -923,6 +1419,7 @@ int main(int argc, char* argv[])
             customerCounters.doppelgangerAccepted,
             customerCounters.doppelgangerRejected);
         DebugDisplay::ShowFramesPerSecond(window);
+        }
         RenderCrosshairPrompt(
             window,
             interactionHit,
@@ -943,6 +1440,9 @@ int main(int argc, char* argv[])
     }
     glDeleteProgram(interactionMaskProgram.id);
     glDeleteProgram(interactionCompositeProgram.id);
+    glDeleteProgram(computerInterfaceRenderer.id);
+    glDeleteBuffers(1, &computerInterfaceRenderer.vertexBuffer);
+    glDeleteVertexArrays(1, &computerInterfaceRenderer.vertexArray);
     glDeleteVertexArrays(1, &interactionCompositeVertexArray);
     glfwTerminate();
     return 0;

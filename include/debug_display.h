@@ -4,6 +4,7 @@
 #include <GLFW/glfw3.h>
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
+#include <string>
 
 namespace DebugDisplay
 {
@@ -26,6 +27,12 @@ namespace DebugDisplay
         unsigned int goodNpcRejected,
         unsigned int doppelgangerAccepted,
         unsigned int doppelgangerRejected);
+    void ShowNpcStudentInfo(
+        GLFWwindow* window,
+        const std::string& characterType,
+        const std::string& name,
+        const std::string& card,
+        const std::string& course);
 }
 
 #endif

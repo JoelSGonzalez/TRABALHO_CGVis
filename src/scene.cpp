@@ -31,6 +31,10 @@ namespace Scene
         constexpr int FLOOR = 4;
         constexpr int TEXTURED = 5;
         constexpr int MATERIAL_COLOR = 6;
+        const Bounds ComputerScreenBounds = {
+            glm::vec3(-0.539905f, 0.836105f, -2.645f),
+            glm::vec3(-0.334162f, 1.021006f, -2.642687f)
+        };
 
         struct MaterialTextures
         {
@@ -1380,6 +1384,11 @@ namespace Scene
             first.max.z >= second.min.z;
     }
 
+    Bounds GetComputerScreenBounds()
+    {
+        return ComputerScreenBounds;
+    }
+
     InteractionHit GetInteractionHit(
         const glm::vec3& origin,
         const glm::vec3& direction,
@@ -1496,17 +1505,13 @@ namespace Scene
 
         if (computerObject != nullptr && rayDirection.z < -1e-6f)
         {
-            const glm::vec3 screenMinimum(
-                -0.539905f, 0.836105f, -2.645f);
-            const glm::vec3 screenMaximum(
-                -0.334162f, 1.021006f, -2.642687f);
             float distance = 0.0f;
-            if (origin.z > screenMaximum.z &&
+            if (origin.z > ComputerScreenBounds.max.z &&
                 IntersectRayBounds(
                     origin,
                     rayDirection,
-                    screenMinimum,
-                    screenMaximum,
+                    ComputerScreenBounds.min,
+                    ComputerScreenBounds.max,
                     closestDistance,
                     distance))
             {

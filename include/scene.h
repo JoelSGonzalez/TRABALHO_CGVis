@@ -56,6 +56,7 @@ namespace Scene
         bool shadowCastersChanged;
     };
 
+    Bounds GetComputerScreenBounds();
     ObjModel LoadModel(
         const char* filename,
         const std::string& materialTextureDirectory = std::string());

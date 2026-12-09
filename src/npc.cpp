@@ -3,14 +3,21 @@
 #include "movement.h"
 #include "npc_path.h"
 #include "player_hitbox.h"
+#include "project_paths.h"
 #include "scene.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <queue>
 #include <random>
+#include <regex>
+#include <stdexcept>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include <glm/geometric.hpp>
@@ -116,6 +123,11 @@ namespace
     bool g_RouteHasDoorCrossing[2] = {};
     Scene::Bounds g_EntryDoorBounds = {};
     std::mt19937 g_RandomEngine;
+    std::vector<NPC::StudentInfo> g_StudentRecords;
+    std::vector<std::string> g_Courses;
+    NPC::StudentInfo g_SourceStudentInfo;
+    NPC::StudentInfo g_PresentedStudentInfo;
+    bool g_HasStudentInfo = false;
     SphereAnimation g_Sphere = {
         SphereState::Unloaded,
         NPC::CharacterType::GoodNpc,
@@ -126,6 +138,222 @@ namespace
         false,
         false
     };
+
+    bool ReadStudentField(
+        const std::string& object,
+        const std::string& key,
+        std::string& value)
+    {
+        const std::regex fieldPattern(
+            "\"" + key + "\"\\s*:\\s*\"([^\"\\\\]*)\"");
+        std::smatch match;
+        if (!std::regex_search(object, match, fieldPattern))
+            return false;
+
+        value = match[1].str();
+        return true;
+    }
+
+    void LoadStudentRecords()
+    {
+        const std::string path =
+            ProjectPaths::Resolve("data/instancias_alunos.json");
+        std::ifstream input(path.c_str());
+        if (!input)
+        {
+            throw std::runtime_error(
+                "Unable to open student records: " + path);
+        }
+
+        const std::string json{
+            std::istreambuf_iterator<char>(input),
+            std::istreambuf_iterator<char>()};
+        if (input.bad())
+        {
+            throw std::runtime_error(
+                "Unable to read student records: " + path);
+        }
+
+        const std::regex objectPattern(R"json(\{([^{}]*)\})json");
+        g_StudentRecords.clear();
+        g_Courses.clear();
+        for (std::sregex_iterator object(
+                 json.begin(), json.end(), objectPattern);
+             object != std::sregex_iterator();
+             ++object)
+        {
+            const std::string objectText = (*object)[1].str();
+            NPC::StudentInfo record;
+            if (!ReadStudentField(objectText, "Nome", record.name) ||
+                !ReadStudentField(objectText, "Cartao", record.card) ||
+                !ReadStudentField(objectText, "Curso", record.course) ||
+                record.name.empty() ||
+                record.card.empty() ||
+                record.course.empty())
+            {
+                throw std::runtime_error(
+                    "Invalid student record in " + path);
+            }
+
+            g_Courses.push_back(record.course);
+            g_StudentRecords.push_back(record);
+        }
+
+        if (g_StudentRecords.empty())
+        {
+            throw std::runtime_error(
+                "No valid student records found in " + path);
+        }
+    }
+
+    const std::vector<std::string>& LowerVowels()
+    {
+        static const std::vector<std::string> letters = {
+            "a", "e", "i", "o", "u",
+            u8"á", u8"à", u8"â", u8"ã", u8"é", u8"ê", u8"í",
+            u8"ó", u8"ô", u8"õ", u8"ú"
+        };
+        return letters;
+    }
+
+    const std::vector<std::string>& UpperVowels()
+    {
+        static const std::vector<std::string> letters = {
+            "A", "E", "I", "O", "U",
+            u8"Á", u8"À", u8"Â", u8"Ã", u8"É", u8"Ê", u8"Í",
+            u8"Ó", u8"Ô", u8"Õ", u8"Ú"
+        };
+        return letters;
+    }
+
+    const std::vector<std::string>& LowerConsonants()
+    {
+        static const std::vector<std::string> letters = {
+            "b", "c", "d", "f", "g", "h", "j", "k", "l", "m",
+            "n", "p", "q", "r", "s", "t", "v", "w", "x", "y", "z",
+            u8"ç"
+        };
+        return letters;
+    }
+
+    const std::vector<std::string>& UpperConsonants()
+    {
+        static const std::vector<std::string> letters = {
+            "B", "C", "D", "F", "G", "H", "J", "K", "L", "M",
+            "N", "P", "Q", "R", "S", "T", "V", "W", "X", "Y", "Z",
+            u8"Ç"
+        };
+        return letters;
+    }
+
+    std::string NoiseName(const std::string& name)
+    {
+        static const std::regex letterPattern(
+            u8R"json([A-Za-z]|á|à|â|ã|é|ê|í|ó|ô|õ|ú|Á|À|Â|Ã|É|Ê|Í|Ó|Ô|Õ|Ú|ç|Ç)json");
+        std::vector<std::pair<size_t, std::string> > matches;
+        for (std::sregex_iterator match(
+                 name.begin(), name.end(), letterPattern);
+             match != std::sregex_iterator();
+             ++match)
+        {
+            matches.push_back(std::make_pair(
+                static_cast<size_t>(match->position()),
+                match->str()));
+        }
+
+        if (matches.empty())
+            throw std::runtime_error("Student name contains no letters");
+
+        std::uniform_int_distribution<size_t> matchDistribution(
+            0, matches.size() - 1);
+        const std::pair<size_t, std::string>& selected =
+            matches[matchDistribution(g_RandomEngine)];
+        const std::string& originalLetter = selected.second;
+
+        const bool isVowel =
+            std::find(
+                LowerVowels().begin(),
+                LowerVowels().end(),
+                originalLetter) != LowerVowels().end() ||
+            std::find(
+                UpperVowels().begin(),
+                UpperVowels().end(),
+                originalLetter) != UpperVowels().end();
+        const bool isUppercase =
+            std::find(
+                UpperVowels().begin(),
+                UpperVowels().end(),
+                originalLetter) != UpperVowels().end() ||
+            std::find(
+                UpperConsonants().begin(),
+                UpperConsonants().end(),
+                originalLetter) != UpperConsonants().end();
+        const std::vector<std::string>& letterPool =
+            isVowel
+            ? (isUppercase ? UpperVowels() : LowerVowels())
+            : (isUppercase ? UpperConsonants() : LowerConsonants());
+
+        std::vector<std::string> alternatives;
+        for (size_t index = 0; index < letterPool.size(); ++index)
+        {
+            if (letterPool[index] != originalLetter)
+                alternatives.push_back(letterPool[index]);
+        }
+
+        std::uniform_int_distribution<size_t> replacementDistribution(
+            0, alternatives.size() - 1);
+        std::string noisyName = name;
+        noisyName.replace(
+            selected.first,
+            originalLetter.size(),
+            alternatives[replacementDistribution(g_RandomEngine)]);
+        return noisyName;
+    }
+
+    void AssignStudentInfo()
+    {
+        g_HasStudentInfo = false;
+        if (g_Sphere.type == NPC::CharacterType::Monster)
+            return;
+
+        std::uniform_int_distribution<size_t> recordDistribution(
+            0, g_StudentRecords.size() - 1);
+        g_SourceStudentInfo =
+            g_StudentRecords[recordDistribution(g_RandomEngine)];
+        g_PresentedStudentInfo = g_SourceStudentInfo;
+
+        if (g_Sphere.type == NPC::CharacterType::Doppelganger)
+        {
+            std::uniform_int_distribution<int> noiseType(0, 1);
+            if (noiseType(g_RandomEngine) == 0)
+            {
+                g_PresentedStudentInfo.name =
+                    NoiseName(g_SourceStudentInfo.name);
+            }
+            else
+            {
+                std::vector<std::string> alternatives;
+                for (size_t index = 0; index < g_Courses.size(); ++index)
+                {
+                    if (g_Courses[index] != g_SourceStudentInfo.course)
+                        alternatives.push_back(g_Courses[index]);
+                }
+                if (alternatives.empty())
+                {
+                    throw std::runtime_error(
+                        "No alternative course is available for a "
+                        "Doppelganger");
+                }
+
+                std::uniform_int_distribution<size_t> courseDistribution(
+                    0, alternatives.size() - 1);
+                g_PresentedStudentInfo.course =
+                    alternatives[courseDistribution(g_RandomEngine)];
+            }
+        }
+
+        g_HasStudentInfo = true;
+    }
 
     void AppendVertex(
         std::vector<float>& vertices,
@@ -755,6 +983,7 @@ namespace
             static_cast<size_t>(startingPoint(g_RandomEngine));
         g_Sphere.type = static_cast<NPC::CharacterType>(
             characterType(g_RandomEngine));
+        AssignStudentInfo();
         g_Sphere.distanceAlongRoute = 0.0f;
         g_Sphere.waitRemaining = 0.0f;
         g_Sphere.position = GetRoutePosition(g_Sphere.routeIndex, 0.0f);
@@ -1065,6 +1294,8 @@ namespace NPC
 
         if (NPC_SPHERES_ENABLED)
         {
+            LoadStudentRecords();
+            g_HasStudentInfo = false;
             g_RandomEngine.seed(std::random_device()());
             InitializeSphereMesh();
         }
@@ -1115,6 +1346,20 @@ namespace NPC
         }
 
         type = g_Sphere.type;
+        return true;
+    }
+
+    bool GetStudentInfo(StudentInfo& source, StudentInfo& presented)
+    {
+        if (!NPC_SPHERES_ENABLED ||
+            g_Sphere.state == SphereState::Unloaded ||
+            !g_HasStudentInfo)
+        {
+            return false;
+        }
+
+        source = g_SourceStudentInfo;
+        presented = g_PresentedStudentInfo;
         return true;
     }
 

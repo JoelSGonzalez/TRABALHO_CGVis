@@ -1,6 +1,8 @@
 #ifndef NPC_H
 #define NPC_H
 
+#include <string>
+
 #include <glad/glad.h>
 #include <glm/vec3.hpp>
 
@@ -21,6 +23,13 @@ namespace NPC
         unsigned int goodNpcRejected;
         unsigned int doppelgangerAccepted;
         unsigned int doppelgangerRejected;
+    };
+
+    struct StudentInfo
+    {
+        std::string name;
+        std::string card;
+        std::string course;
     };
 
     struct RenderContext
@@ -51,6 +60,7 @@ namespace NPC
     void Draw();
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
     bool GetCharacterType(CharacterType& type);
+    bool GetStudentInfo(StudentInfo& source, StudentInfo& presented);
     CustomerCounters GetCustomerCounters();
     bool ShouldCloseGame();
     void RenderInteractionTarget(GLint modelUniform);

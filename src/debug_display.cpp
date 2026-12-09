@@ -312,6 +312,59 @@ namespace DebugDisplay
             1.0f);
     }
 
+    void ShowNpcStudentInfo(
+        GLFWwindow* window,
+        const std::string& characterType,
+        const std::string& name,
+        const std::string& card,
+        const std::string& course)
+    {
+        if (!Movement::ShowsInfoText())
+            return;
+
+        const std::string lines[] = {
+            "NPC: " + characterType,
+            "Name: " + name,
+            "Card: " + card,
+            "Course: " + course
+        };
+        const float textScale = 0.7f;
+        const float lineHeight =
+            TextRendering_LineHeight(window) * textScale;
+        const float charWidth = TextRendering_CharWidth(window);
+        const float horizontalPadding = charWidth;
+        const float verticalPadding = lineHeight * 0.15f;
+        const float x = -1.0f + horizontalPadding * 2.0f;
+        const float y = 1.0f - lineHeight * 2.2f;
+        float textWidth = 0.0f;
+        for (size_t index = 0; index < 4; ++index)
+        {
+            textWidth = std::max(
+                textWidth,
+                TextRendering_StringWidth(window, lines[index], textScale));
+        }
+
+        PrintOverlayPanel(
+            window,
+            x - horizontalPadding,
+            y - 3.0f * lineHeight - verticalPadding,
+            x + textWidth + horizontalPadding,
+            y + verticalPadding);
+        for (size_t index = 0; index < 4; ++index)
+        {
+            TextRendering_PrintStringColored(
+                window,
+                lines[index],
+                x,
+                y - static_cast<float>(index) * lineHeight,
+                textScale,
+                0.04f,
+                0.06f,
+                0.10f,
+                1.0f);
+        }
+    }
+
     void ShowFramesPerSecond(GLFWwindow* window)
     {
         if (!Movement::ShowsInfoText())
