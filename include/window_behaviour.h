@@ -4,6 +4,7 @@
 namespace WindowBehaviour
 {
     void Update(float deltaTime, bool windowOpen);
+    void Reset();
     float GetClosedDuration();
     float GetClosedDurationLimit();
 }

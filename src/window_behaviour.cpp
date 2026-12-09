@@ -27,6 +27,11 @@ namespace WindowBehaviour
         }
     }
 
+    void Reset()
+    {
+        g_ClosedDuration = 0.0f;
+    }
+
     float GetClosedDuration()
     {
         return g_ClosedDuration;

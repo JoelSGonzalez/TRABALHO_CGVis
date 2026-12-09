@@ -56,6 +56,7 @@ namespace NPC
         const glm::vec3& corridorStart,
         const glm::vec3& endpoint,
         const RenderContext& renderContext);
+    void ResetForNewGame();
     void Update(float deltaTime);
     void Draw();
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);

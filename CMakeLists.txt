@@ -12,6 +12,7 @@ project(LAB_FCG VERSION 1.0.0)
 # ser compilados.
 set(SOURCES
   src/main.cpp
+  src/main_menu.cpp
   src/correcao.cpp
   src/debug_display.cpp
   src/movement.cpp

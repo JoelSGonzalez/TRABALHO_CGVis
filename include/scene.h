@@ -61,6 +61,7 @@ namespace Scene
         const char* filename,
         const std::string& materialTextureDirectory = std::string());
     void LoadObjectInstances(const char* filename);
+    void ResetInteractiveState();
     void ToggleFrontWindows();
     bool AreFrontWindowsOpen();
     bool FindFloorPointBelow(

@@ -31,6 +31,8 @@ namespace WindowCallbacks
         bool shadowMapsDirty;
         bool securityCameraActive;
         bool pcCameraActive;
+        bool mainMenuActive;
+        bool playRequested;
         float pcCameraPitchDegrees;
         ComputerInterfaceButton computerInterfaceButton;
         bool computerInterfaceShowingInfo;

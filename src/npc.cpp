@@ -1301,6 +1301,34 @@ namespace NPC
         }
     }
 
+    void ResetForNewGame()
+    {
+        g_PathsVisible = false;
+        g_SelectedCustomerWaitIndex = 0;
+        g_CustomerWaiting = false;
+        g_CustomerCounters = {};
+        g_MonsterFloorCheckTimer = 0.0f;
+        g_MonsterFloorCheckComplete = false;
+        g_MonsterCaughtPlayer = false;
+        g_MonsterPath.clear();
+        g_MonsterPathIndex = 0;
+        g_SourceStudentInfo = StudentInfo();
+        g_PresentedStudentInfo = StudentInfo();
+        g_HasStudentInfo = false;
+        g_RandomEngine.seed(std::random_device()());
+        g_Sphere = SphereAnimation{
+            SphereState::Unloaded,
+            CharacterType::GoodNpc,
+            0,
+            0.0f,
+            0.0f,
+            glm::vec3(0.0f),
+            false,
+            false
+        };
+        Movement::SetPlayerMovementLocked(false);
+    }
+
     void Update(float deltaTime)
     {
         if (!NPC_SPHERES_ENABLED)

@@ -19,6 +19,7 @@
 #include <glm/vec2.hpp>
 
 #include "debug_display.h"
+#include "main_menu.h"
 #include "matrices.h"
 #include "movement.h"
 #include "npc.h"
@@ -1190,12 +1191,13 @@ int main(int argc, char* argv[])
         std::fprintf(stderr, "ERROR: glfwCreateWindow() failed.\n");
         std::exit(EXIT_FAILURE);
     }
-    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
 
     ShaderProgram::Program shaderProgram;
     WindowCallbacks::Context callbackContext(shaderProgram);
     WindowCallbacks::Install(window, callbackContext);
     glfwSetCursorPosCallback(window, Movement::CursorPosCallback);
+    Movement::SetMouseLookEnabled(false);
 
     glfwMakeContextCurrent(window);
     gladLoadGLLoader(
@@ -1360,6 +1362,40 @@ int main(int argc, char* argv[])
     float previousFrameTime = static_cast<float>(glfwGetTime());
     while (!glfwWindowShouldClose(window))
     {
+        if (callbackContext.playRequested)
+        {
+            callbackContext.playRequested = false;
+            callbackContext.mainMenuActive = false;
+            callbackContext.securityCameraActive = false;
+            callbackContext.pcCameraActive = false;
+            callbackContext.pcCameraPitchDegrees = -6.0f;
+            callbackContext.computerInterfaceButton =
+                WindowCallbacks::ComputerInterfaceButton::None;
+            callbackContext.computerInterfaceShowingInfo = false;
+            callbackContext.cameraExitKeyDown = false;
+
+            Scene::ResetInteractiveState();
+            NPC::ResetForNewGame();
+            callbackContext.customerWaitDuration =
+                NPC::GetSelectedCustomerWaitDuration();
+            Movement::ResetForNewGame();
+            Movement::SetMouseLookEnabled(true);
+            PlayerHitbox::Update(Movement::GetCameraPosition());
+            WindowBehaviour::Reset();
+            callbackContext.shadowMapsDirty = true;
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+            previousFrameTime = static_cast<float>(glfwGetTime());
+        }
+
+        if (callbackContext.mainMenuActive)
+        {
+            MainMenu::Render(window);
+            glfwSwapBuffers(window);
+            glfwPollEvents();
+            previousFrameTime = static_cast<float>(glfwGetTime());
+            continue;
+        }
+
         if (callbackContext.shadowMapsDirty)
         {
             ShadowMapping::Render(shadowResources, pointLightPositions);
@@ -1374,6 +1410,23 @@ int main(int argc, char* argv[])
         WindowBehaviour::Update(
             deltaTime, Scene::AreFrontWindowsOpen());
         NPC::Update(deltaTime);
+        if (NPC::ShouldCloseGame())
+        {
+            callbackContext.mainMenuActive = true;
+            callbackContext.securityCameraActive = false;
+            callbackContext.pcCameraActive = false;
+            callbackContext.computerInterfaceButton =
+                WindowCallbacks::ComputerInterfaceButton::None;
+            callbackContext.computerInterfaceShowingInfo = false;
+            callbackContext.cameraExitKeyDown = false;
+            Movement::SetMouseLookEnabled(false);
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+            MainMenu::Render(window);
+            glfwSwapBuffers(window);
+            glfwPollEvents();
+            previousFrameTime = static_cast<float>(glfwGetTime());
+            continue;
+        }
         const bool cameraViewActive =
             callbackContext.securityCameraActive ||
             callbackContext.pcCameraActive;
@@ -1382,8 +1435,6 @@ int main(int argc, char* argv[])
             Movement::UpdateCamera(window, deltaTime);
             PlayerHitbox::Update(Movement::GetCameraPosition());
         }
-        if (NPC::ShouldCloseGame())
-            glfwSetWindowShouldClose(window, GLFW_TRUE);
         const glm::vec3 cameraPosition =
             callbackContext.securityCameraActive
             ? CorridorCameraPosition

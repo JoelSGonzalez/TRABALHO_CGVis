@@ -4,6 +4,7 @@
 #include "window_callbacks.h"
 
 #include "movement.h"
+#include "main_menu.h"
 #include "npc.h"
 #include "player_hitbox.h"
 #include "scene.h"
@@ -48,6 +49,13 @@ namespace WindowCallbacks
 
             if (action != GLFW_PRESS)
                 return;
+
+            if (context != nullptr &&
+                context->mainMenuActive &&
+                key != GLFW_KEY_ESCAPE)
+            {
+                return;
+            }
 
             if (context != nullptr &&
                 key == GLFW_KEY_E &&
@@ -178,10 +186,21 @@ namespace WindowCallbacks
 
         void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
         {
-            Movement::MouseButtonCallback(window, button, action, mods);
-
             Context* context = static_cast<Context*>(
                 glfwGetWindowUserPointer(window));
+            if (context != nullptr && context->mainMenuActive)
+            {
+                if (button == GLFW_MOUSE_BUTTON_LEFT &&
+                    action == GLFW_PRESS &&
+                    MainMenu::IsPlayButtonHovered(window))
+                {
+                    context->playRequested = true;
+                }
+                return;
+            }
+
+            Movement::MouseButtonCallback(window, button, action, mods);
+
             if (context != nullptr && context->pcCameraActive)
             {
                 if (button == GLFW_MOUSE_BUTTON_LEFT &&
@@ -263,6 +282,8 @@ namespace WindowCallbacks
           shadowMapsDirty(false),
           securityCameraActive(false),
           pcCameraActive(false),
+          mainMenuActive(true),
+          playRequested(false),
           pcCameraPitchDegrees(-6.0f),
           computerInterfaceButton(ComputerInterfaceButton::None),
           computerInterfaceShowingInfo(false),

@@ -1314,6 +1314,79 @@ namespace Scene
         return g_WindowOpenStates[0] && g_WindowOpenStates[1];
     }
 
+    void ResetInteractiveState()
+    {
+        g_WindowOpenStates.fill(false);
+        g_EntryDoorOpen = false;
+        g_HeldSnack.clear();
+        g_SnackSpaceBounds.clear();
+
+        for (auto& snack : g_SnackCounts)
+        {
+            const auto placements =
+                g_ObjectPlacements.find(snack.first);
+            const auto pivot = g_ObjectPivots.find(snack.first);
+            if (placements == g_ObjectPlacements.end() ||
+                pivot == g_ObjectPivots.end())
+            {
+                throw std::runtime_error(
+                    "Cannot reset snack state for: " + snack.first);
+            }
+
+            snack.second = InitialSnackCount;
+            placements->second.clear();
+            placements->second.reserve(InitialSnackCount);
+            for (size_t instance = 0;
+                 instance < InitialSnackCount;
+                 ++instance)
+            {
+                placements->second.push_back(
+                    GetSnackPlacement(pivot->second, instance));
+            }
+        }
+
+        for (const auto& snack : g_SnackCounts)
+        {
+            const auto placements =
+                g_ObjectPlacements.find(snack.first);
+            const auto pivot = g_ObjectPivots.find(snack.first);
+            bool foundObject = false;
+            for (const auto& entry : g_VirtualScene)
+            {
+                const SceneObject& object = entry.second;
+                if (object.name != snack.first)
+                    continue;
+
+                foundObject = true;
+                for (const ObjectPlacement& placement : placements->second)
+                {
+                    const Bounds placementBounds = TransformBounds(
+                        object.bboxMin,
+                        object.bboxMax,
+                        GetObjectPlacementModel(placement, pivot->second));
+                    auto bounds = g_SnackSpaceBounds.find(snack.first);
+                    if (bounds == g_SnackSpaceBounds.end())
+                    {
+                        g_SnackSpaceBounds.emplace(
+                            snack.first, placementBounds);
+                    }
+                    else
+                    {
+                        IncludeBounds(bounds->second, placementBounds);
+                    }
+                }
+            }
+
+            if (!foundObject)
+            {
+                throw std::runtime_error(
+                    "Cannot reset missing snack object: " + snack.first);
+            }
+        }
+
+        RefreshWindowCollisionBounds();
+    }
+
     bool FindFloorPointBelow(
         const glm::vec3& origin,
         float maxDistance,

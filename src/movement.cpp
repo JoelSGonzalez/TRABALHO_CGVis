@@ -321,6 +321,30 @@ namespace Movement
         g_PlayerMovementLocked = locked;
     }
 
+    void ResetForNewGame()
+    {
+        g_AngleX = 0.0f;
+        g_AngleY = 0.0f;
+        g_AngleZ = 0.0f;
+        g_ForearmAngleZ = 0.0f;
+        g_ForearmAngleX = 0.0f;
+        g_TorsoPositionX = 0.0f;
+        g_TorsoPositionY = 0.0f;
+        g_CameraTheta = 0.0f;
+        g_CameraPhi = 0.0f;
+        g_CameraDistance = 3.5f;
+        g_CameraPosition = STARTING_POINT;
+        g_UsePerspectiveProjection = true;
+        g_ShowInfoText = true;
+        g_PlayerMovementLocked = false;
+        g_MouseLookEnabled = true;
+        g_RightMouseButtonPressed = false;
+        g_MiddleMouseButtonPressed = false;
+        g_LastCursorPosX = 0.0;
+        g_LastCursorPosY = 0.0;
+        g_CursorPositionInitialized = false;
+    }
+
     void UpdateCamera(GLFWwindow* window, float deltaTime)
     {
         if (g_PlayerMovementLocked)

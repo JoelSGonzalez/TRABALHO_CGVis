@@ -26,6 +26,7 @@ namespace Movement
 
     void SetMouseLookEnabled(bool enabled);
     void SetPlayerMovementLocked(bool locked);
+    void ResetForNewGame();
     void SetPerspectiveProjection(bool enabled);
     void SetInfoTextVisible(bool visible);
     void ResetModelPose();
