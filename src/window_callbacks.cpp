@@ -67,6 +67,16 @@ namespace WindowCallbacks
 
             switch (key)
             {
+            case GLFW_KEY_UP:
+                if (context != nullptr && context->pcCameraActive)
+                    context->pcCameraPitchDegrees += 2.0f;
+                break;
+
+            case GLFW_KEY_DOWN:
+                if (context != nullptr && context->pcCameraActive)
+                    context->pcCameraPitchDegrees -= 2.0f;
+                break;
+
             case GLFW_KEY_ESCAPE:
                 glfwSetWindowShouldClose(window, GL_TRUE);
                 break;
@@ -253,6 +263,7 @@ namespace WindowCallbacks
           shadowMapsDirty(false),
           securityCameraActive(false),
           pcCameraActive(false),
+          pcCameraPitchDegrees(-6.0f),
           computerInterfaceButton(ComputerInterfaceButton::None),
           computerInterfaceShowingInfo(false),
           cameraExitKeyDown(false),

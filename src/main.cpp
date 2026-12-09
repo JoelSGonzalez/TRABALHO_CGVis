@@ -187,7 +187,7 @@ namespace
     {
         const glm::vec3 center = (bounds.min + bounds.max) * 0.5f;
         glm::mat4 model = glm::inverse(view);
-        model = glm::translate(model, glm::vec3(0.0f, -0.16f, -0.55f));
+        model = glm::translate(model, glm::vec3(0.0f, -0.1f, -0.55f));
         model = glm::rotate(
             model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
         model = glm::scale(model, glm::vec3(3.0f));
@@ -1290,6 +1290,8 @@ int main(int argc, char* argv[])
             glm::dot(fallbackUp, pcCameraFront) * pcCameraFront;
     }
     pcCameraUp = glm::normalize(pcCameraUp);
+    const glm::vec3 pcCameraRight =
+        glm::normalize(glm::cross(pcCameraFront, pcCameraUp));
     const Scene::Bounds computerScreenBounds =
         Scene::GetComputerScreenBounds();
     const ShaderProgram::Uniforms& uniforms = shaderProgram.uniforms;
@@ -1388,12 +1390,20 @@ int main(int argc, char* argv[])
             : callbackContext.pcCameraActive
                 ? pcCameraPosition
                 : Movement::GetCameraPosition();
+        const glm::mat3 pcCameraPitchRotation = glm::mat3(glm::rotate(
+            glm::mat4(1.0f),
+            glm::radians(callbackContext.pcCameraPitchDegrees),
+            pcCameraRight));
+        const glm::vec3 adjustedPcCameraFront = glm::normalize(
+            pcCameraPitchRotation * pcCameraFront);
+        const glm::vec3 adjustedPcCameraUp = glm::normalize(
+            pcCameraPitchRotation * pcCameraUp);
         const glm::vec3 cameraFront =
             callbackContext.securityCameraActive
             ? glm::normalize(
                 CorridorCameraWallEdgeTarget - CorridorCameraPosition)
             : callbackContext.pcCameraActive
-                ? pcCameraFront
+                ? adjustedPcCameraFront
                 : Movement::GetCameraFront();
         const float interactionDistance =
             callbackContext.securityCameraActive
@@ -1443,7 +1453,7 @@ int main(int argc, char* argv[])
             callbackContext.securityCameraActive ? 1 : 0);
 
         const glm::vec3 cameraUp =
-            callbackContext.pcCameraActive ? pcCameraUp : worldUp;
+            callbackContext.pcCameraActive ? adjustedPcCameraUp : worldUp;
         const glm::mat4 view = glm::lookAt(
             cameraPosition,
             cameraPosition + cameraFront,
