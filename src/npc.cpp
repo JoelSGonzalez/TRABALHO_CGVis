@@ -1232,21 +1232,6 @@ namespace
         glUniform1i(
             g_RenderContext.objectIdUniform,
             g_RenderContext.materialColorObjectId);
-        glm::vec3 color;
-        switch (g_Sphere.type)
-        {
-        case NPC::CharacterType::GoodNpc:
-            color = glm::vec3(0.0f, 1.0f, 0.0f);
-            break;
-        case NPC::CharacterType::Doppelganger:
-            color = Movement::ShowsInfoText()
-                ? glm::vec3(1.0f, 1.0f, 0.0f)  // Amarelo: debug
-                : glm::vec3(0.0f, 1.0f, 0.0f); // Verde: normal
-            break;
-        case NPC::CharacterType::Monster:
-            color = glm::vec3(1.0f, 0.0f, 0.0f);
-            break;
-        }
         glUniform3f(
             g_RenderContext.materialColorUniform,
             color.r,
@@ -1288,7 +1273,9 @@ namespace
             color = glm::vec3(0.0f, 1.0f, 0.0f);
             break;
         case NPC::CharacterType::Doppelganger:
-            color = glm::vec3(1.0f, 1.0f, 0.0f);
+            color = Movement::ShowsInfoText()
+                ? glm::vec3(1.0f, 1.0f, 0.0f)
+                : glm::vec3(0.0f, 1.0f, 0.0f);
             break;
         case NPC::CharacterType::Monster:
             color = glm::vec3(1.0f, 0.0f, 0.0f);
