@@ -343,10 +343,6 @@ namespace Movement
             movement += cameraRight;
         if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
             movement -= cameraRight;
-        if (glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS)
-            movement += worldUp;
-        if (glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS)
-            movement -= worldUp;
 
         if (glm::length(movement) > 0.0f)
         {

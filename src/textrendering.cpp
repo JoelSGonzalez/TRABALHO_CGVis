@@ -484,7 +484,8 @@ void TextRendering_PrintCircle(
     float red,
     float green,
     float blue,
-    float opacity)
+    float opacity,
+    float outlineThickness)
 {
     if (radiusX <= 0.0f || radiusY <= 0.0f)
         return;
@@ -523,6 +524,7 @@ void TextRendering_PrintCircle(
     glUniform1i(solidColorUniform, GL_TRUE);
     glUniform4f(textColorUniform, red, green, blue, opacity);
     glBindVertexArray(textVAO);
+    glLineWidth(outlineThickness);
     glDrawArrays(
         filled ? GL_TRIANGLE_FAN : GL_LINE_LOOP,
         0,

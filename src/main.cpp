@@ -932,38 +932,29 @@ namespace
                 0.0f,
                 radiusX,
                 radiusY,
-                true,
-                0.025f,
-                0.035f,
-                0.05f,
-                0.86f);
-            TextRendering_PrintCircle(
-                buttonPositions[button],
-                0.0f,
-                radiusX,
-                radiusY,
                 false,
                 0.95f,
                 0.95f,
                 0.88f,
-                1.0f);
+                1.0f,
+                1.8f);
             const std::string label = buttonLabels[button];
             constexpr float buttonLabelScale = 1.5f;
 
             const float labelWidth =
                 TextRendering_StringWidth(window, label, buttonLabelScale);
 
-            TextRendering_PrintStringColored(
+            TextRendering_PrintStringOutlined(
                 window,
                 label,
                 buttonPositions[button] - 0.5f * labelWidth,
                 -0.36f * lineHeight,
                 buttonLabelScale,
-                1.0f,  // red
-                1.0f,  // green
-                1.0f,  // blue
-                1.0f   // opacity
-);
+                1.0f,
+                1.0f,
+                1.0f,
+                1.0f,
+                0.8f);
         }
 
         const float captionScale = 2.8f;
@@ -972,25 +963,15 @@ namespace
         const float statusWidth = status.empty()
             ? 0.0f
             : TextRendering_StringWidth(window, status, captionScale);
-        const float panelWidth = std::max(captionWidth, statusWidth);
         const float captionLineHeight = captionScale * lineHeight;
         const float captionBaseline =
             -radiusY - 4.0f * pixelsToNdcY - captionLineHeight;
-        const float horizontalPadding = 8.0f * pixelsToNdcX;
-        const float verticalPadding = 3.0f * pixelsToNdcY;
+
         const float statusLineHeight =
             status.empty() ? 0.0f : captionLineHeight;
-        TextRendering_PrintRectangle(
-            -0.5f * panelWidth - horizontalPadding,
-            captionBaseline - verticalPadding -
-                (status.empty() ? 0.0f : statusLineHeight),
-            0.5f * panelWidth + horizontalPadding,
-            captionBaseline + captionLineHeight + verticalPadding,
-            0.025f,
-            0.035f,
-            0.05f,
-            0.82f);
-        TextRendering_PrintStringColored(
+
+        // Texto principal com contorno preto.
+        TextRendering_PrintStringOutlined(
             window,
             caption,
             -0.5f * captionWidth,
@@ -999,12 +980,15 @@ namespace
             0.95f,
             0.95f,
             0.88f,
+            1.0f,
             1.0f);
-        if (!status.empty())
-        {
+
+        // Temporizador, quando disponível.
+        if (!status.empty()) {
             const float statusBaseline =
                 captionBaseline - statusLineHeight;
-            TextRendering_PrintStringColored(
+
+            TextRendering_PrintStringOutlined(
                 window,
                 status,
                 -0.5f * statusWidth,
@@ -1013,6 +997,7 @@ namespace
                 1.0f,
                 0.78f,
                 0.44f,
+                1.0f,
                 1.0f);
         }
     }
