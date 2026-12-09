@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -319,6 +320,24 @@ namespace Scene
         bool IsSnackObject(const std::string& objectName)
         {
             return objectName.compare(0, 6, "Snack_") == 0;
+        }
+
+        bool IsIdCardObject(const std::string& objectName)
+        {
+            static const char expected[] = "id_card";
+            if (objectName.size() != sizeof(expected) - 1)
+                return false;
+
+            for (size_t index = 0; index < sizeof(expected) - 1; ++index)
+            {
+                if (std::tolower(
+                        static_cast<unsigned char>(objectName[index])) !=
+                    expected[index])
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         bool IsRepeatedInstanceCopy(const std::string& shapeName)
@@ -1824,7 +1843,8 @@ namespace Scene
         for (const auto& entry : g_VirtualScene)
         {
             const SceneObject& object = entry.second;
-            if (IsPathDefinitionObject(object))
+            if (IsPathDefinitionObject(object) ||
+                IsIdCardObject(object.name))
                 continue;
             if (object.opacity < 1.0f)
             {
@@ -1974,13 +1994,35 @@ namespace Scene
         }
     }
 
+    void RenderIdCard(
+        const glm::mat4& model,
+        const ShaderProgram::Uniforms& uniforms)
+    {
+        bool foundObject = false;
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (!IsIdCardObject(object.name))
+                continue;
+
+            DrawSceneObject(
+                object, MATERIAL_COLOR, 0, uniforms, model);
+            foundObject = true;
+        }
+
+        if (!foundObject)
+            throw std::runtime_error("Cannot find ID_card scene object.");
+    }
+
     void RenderShadowCasters(GLint modelUniform)
     {
         const glm::mat4 identity(1.0f);
         for (const auto& entry : g_VirtualScene)
         {
             const SceneObject& object = entry.second;
-            if (IsPathDefinitionObject(object) || object.opacity < 1.0f)
+            if (IsPathDefinitionObject(object) ||
+                IsIdCardObject(object.name) ||
+                object.opacity < 1.0f)
                 continue;
 
             if (object.name == "main_entry_door_barrier")
@@ -2059,6 +2101,27 @@ namespace Scene
         }
         if (!foundObject)
             throw std::runtime_error("Cannot find scene object: " + objectName);
+        return bounds;
+    }
+
+    Bounds GetIdCardBounds()
+    {
+        Bounds bounds = {
+            glm::vec3(std::numeric_limits<float>::max()),
+            glm::vec3(std::numeric_limits<float>::lowest())
+        };
+        bool foundObject = false;
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (!IsIdCardObject(object.name))
+                continue;
+
+            IncludeBounds(bounds, GetObjectWorldBounds(object));
+            foundObject = true;
+        }
+        if (!foundObject)
+            throw std::runtime_error("Cannot find ID_card scene object.");
         return bounds;
     }
 

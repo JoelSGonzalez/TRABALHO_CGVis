@@ -3,9 +3,12 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <regex>
 
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
@@ -86,6 +89,21 @@ namespace
         GLint color;
     };
 
+    struct IdCardFieldUv
+    {
+        float u0;
+        float u1;
+        float v0;
+        float v1;
+    };
+
+    struct IdCardFields
+    {
+        IdCardFieldUv name;
+        IdCardFieldUv card;
+        IdCardFieldUv course;
+    };
+
     glm::vec3 GetComputerScreenPoint(
         const Scene::Bounds& bounds,
         float u,
@@ -96,6 +114,85 @@ namespace
             bounds.min.x + (bounds.max.x - bounds.min.x) * u,
             bounds.min.y + (bounds.max.y - bounds.min.y) * v,
             bounds.max.z + depthOffset);
+    }
+
+    IdCardFieldUv ReadIdCardFieldUv(
+        const std::string& json,
+        const std::string& fieldName)
+    {
+        const std::string number = "([-+]?[0-9]*\\.?[0-9]+)";
+        const std::string fieldPattern =
+            "\"" + fieldName +
+            "\"\\s*:\\s*\\{[^}]*\"uv\"\\s*:\\s*\\{\\s*"
+            "\"u0\"\\s*:\\s*" + number + "\\s*,\\s*"
+            "\"u1\"\\s*:\\s*" + number + "\\s*,\\s*"
+            "\"v0\"\\s*:\\s*" + number + "\\s*,\\s*"
+            "\"v1\"\\s*:\\s*" + number + "\\s*\\}\\s*\\}";
+        const std::regex expression(fieldPattern);
+        std::smatch match;
+        if (!std::regex_search(json, match, expression))
+        {
+            throw std::runtime_error(
+                "Missing UV bounds for ID card field: " + fieldName);
+        }
+
+        const IdCardFieldUv field = {
+            std::stof(match[1].str()),
+            std::stof(match[2].str()),
+            std::stof(match[3].str()),
+            std::stof(match[4].str())
+        };
+        if (field.u0 < 0.0f || field.u1 > 1.0f ||
+            field.v0 < 0.0f || field.v1 > 1.0f ||
+            field.u0 >= field.u1 || field.v0 >= field.v1)
+        {
+            throw std::runtime_error(
+                "Invalid UV bounds for ID card field: " + fieldName);
+        }
+        return field;
+    }
+
+    IdCardFields LoadIdCardFields()
+    {
+        const std::string path =
+            ProjectPaths::Resolve("data/textures/id_card_fields.json");
+        std::ifstream input(path.c_str());
+        if (!input)
+            throw std::runtime_error("Unable to open ID card fields: " + path);
+
+        const std::string json{
+            std::istreambuf_iterator<char>(input),
+            std::istreambuf_iterator<char>()};
+        if (input.bad())
+            throw std::runtime_error("Unable to read ID card fields: " + path);
+
+        const std::regex uvOriginPattern(
+            R"json("uv_origin"\s*:\s*"bottom-left")json");
+        if (!std::regex_search(json, uvOriginPattern))
+        {
+            throw std::runtime_error(
+                "ID card fields must use a bottom-left UV origin: " + path);
+        }
+
+        IdCardFields fields;
+        fields.name = ReadIdCardFieldUv(json, "nome");
+        fields.card = ReadIdCardFieldUv(json, "cartao");
+        fields.course = ReadIdCardFieldUv(json, "curso");
+        return fields;
+    }
+
+    glm::mat4 GetCameraRelativeIdCardModel(
+        const glm::mat4& view,
+        const Scene::Bounds& bounds)
+    {
+        const glm::vec3 center = (bounds.min + bounds.max) * 0.5f;
+        glm::mat4 model = glm::inverse(view);
+        model = glm::translate(model, glm::vec3(0.0f, -0.16f, -0.55f));
+        model = glm::rotate(
+            model, glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+        model = glm::scale(model, glm::vec3(3.0f));
+        model = glm::translate(model, -center);
+        return model;
     }
 
     ComputerInterfaceRenderer CreateComputerInterfaceRenderer()
@@ -249,6 +346,121 @@ namespace
 
         ndc = glm::vec2(clip.x / clip.w, clip.y / clip.w);
         return true;
+    }
+
+    glm::vec3 GetIdCardPoint(
+        const Scene::Bounds& bounds,
+        float u,
+        float v)
+    {
+        return glm::vec3(
+            bounds.min.x + (bounds.max.x - bounds.min.x) * u,
+            bounds.max.y,
+            bounds.max.z - (bounds.max.z - bounds.min.z) * v);
+    }
+
+    void RenderIdCardFieldText(
+        GLFWwindow* window,
+        const Scene::Bounds& cardBounds,
+        const glm::mat4& cardModel,
+        const glm::mat4& view,
+        const glm::mat4& projection,
+        const IdCardFieldUv& field,
+        const std::string& value)
+    {
+        const glm::vec3 cardPoints[] = {
+            GetIdCardPoint(cardBounds, field.u0, field.v0),
+            GetIdCardPoint(cardBounds, field.u1, field.v0),
+            GetIdCardPoint(cardBounds, field.u1, field.v1),
+            GetIdCardPoint(cardBounds, field.u0, field.v1)
+        };
+        float left = std::numeric_limits<float>::max();
+        float right = std::numeric_limits<float>::lowest();
+        float bottom = std::numeric_limits<float>::max();
+        float top = std::numeric_limits<float>::lowest();
+        for (size_t index = 0; index < 4; ++index)
+        {
+            const glm::vec3 worldPoint = glm::vec3(
+                cardModel * glm::vec4(cardPoints[index], 1.0f));
+            glm::vec2 ndc;
+            if (!ProjectToNdc(worldPoint, view, projection, ndc))
+                return;
+
+            left = std::min(left, ndc.x);
+            right = std::max(right, ndc.x);
+            bottom = std::min(bottom, ndc.y);
+            top = std::max(top, ndc.y);
+        }
+
+        const float fieldWidth = right - left;
+        const float fieldHeight = top - bottom;
+        const float baseLineHeight = TextRendering_LineHeight(window);
+        const float textWidth =
+            TextRendering_StringWidth(window, value, 1.0f);
+        if (fieldWidth <= 0.0f ||
+            fieldHeight <= 0.0f ||
+            baseLineHeight <= 0.0f ||
+            textWidth <= 0.0f)
+        {
+            return;
+        }
+
+        const float leftPadding = fieldWidth * 0.025f;
+        const float availableWidth = fieldWidth - 2.0f * leftPadding;
+        const float scale = std::min(
+            1.0f,
+            std::min(
+                availableWidth / textWidth,
+                fieldHeight * 0.72f / baseLineHeight));
+        if (scale <= 0.0f)
+            return;
+
+        const float lineHeight = baseLineHeight * scale;
+        TextRendering_PrintStringColored(
+            window,
+            value,
+            left + leftPadding,
+            (top + bottom) * 0.5f - lineHeight * 0.25f,
+            scale,
+            0.08f,
+            0.09f,
+            0.13f,
+            1.0f);
+    }
+
+    void RenderIdCardInfo(
+        GLFWwindow* window,
+        const Scene::Bounds& cardBounds,
+        const glm::mat4& cardModel,
+        const glm::mat4& view,
+        const glm::mat4& projection,
+        const IdCardFields& fields,
+        const NPC::StudentInfo& studentInfo)
+    {
+        RenderIdCardFieldText(
+            window,
+            cardBounds,
+            cardModel,
+            view,
+            projection,
+            fields.name,
+            studentInfo.name);
+        RenderIdCardFieldText(
+            window,
+            cardBounds,
+            cardModel,
+            view,
+            projection,
+            fields.card,
+            studentInfo.card);
+        RenderIdCardFieldText(
+            window,
+            cardBounds,
+            cardModel,
+            view,
+            projection,
+            fields.course,
+            studentInfo.course);
     }
 
     void RenderComputerInterfaceLabels(
@@ -1065,6 +1277,8 @@ int main(int argc, char* argv[])
     const std::string windowGlassPath =
         ProjectPaths::Resolve("data/window_glass.obj");
     Scene::LoadModel(windowGlassPath.c_str(), "data");
+    const Scene::Bounds idCardBounds = Scene::GetIdCardBounds();
+    const IdCardFields idCardFields = LoadIdCardFields();
     const glm::vec3 pcCameraPosition =
         Scene::GetSceneObjectCenter("Pc_cam");
     const glm::vec3 computerPosition =
@@ -1278,6 +1492,11 @@ int main(int argc, char* argv[])
         NPC::StudentInfo presentedStudentInfo;
         const bool hasStudentInfo =
             NPC::GetStudentInfo(sourceStudentInfo, presentedStudentInfo);
+        const bool idCardVisible =
+            callbackContext.pcCameraActive && hasStudentInfo;
+        const glm::mat4 idCardModel = idCardVisible
+            ? GetCameraRelativeIdCardModel(view, idCardBounds)
+            : glm::mat4(1.0f);
         if (callbackContext.pcCameraActive)
         {
             callbackContext.computerInterfaceButton =
@@ -1327,6 +1546,8 @@ int main(int argc, char* argv[])
         ShadowMapping::BindForSceneRendering(shadowResources, uniforms);
 
         Scene::Render(view, uniforms, textureImage0);
+        if (idCardVisible)
+            Scene::RenderIdCard(idCardModel, uniforms);
         if (callbackContext.pcCameraActive)
         {
             RenderComputerInterface(
@@ -1380,6 +1601,17 @@ int main(int argc, char* argv[])
                 callbackContext.computerInterfaceShowingInfo,
                 hasStudentInfo,
                 sourceStudentInfo);
+        }
+        if (idCardVisible)
+        {
+            RenderIdCardInfo(
+                window,
+                idCardBounds,
+                idCardModel,
+                view,
+                projection,
+                idCardFields,
+                presentedStudentInfo);
         }
         if (!cameraViewActive &&
             interactionHit.target != Scene::InteractionTarget::None)

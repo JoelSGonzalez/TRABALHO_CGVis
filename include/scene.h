@@ -86,6 +86,9 @@ namespace Scene
     void RenderHeldSnack(
         const glm::mat4& view,
         const ShaderProgram::Uniforms& uniforms);
+    void RenderIdCard(
+        const glm::mat4& model,
+        const ShaderProgram::Uniforms& uniforms);
     GLuint LoadTextureImage(
         const char* filename,
         GLenum wrapMode = GL_CLAMP_TO_EDGE,
@@ -97,6 +100,7 @@ namespace Scene
     void RenderShadowCasters(GLint modelUniform);
     Bounds GetSceneBounds();
     Bounds GetObjectBounds(const std::string& objectName);
+    Bounds GetIdCardBounds();
     glm::vec3 GetSceneObjectCenter(const std::string& objectName);
     float FindNearFloorEdgeZ(
         const ObjModel& model,
