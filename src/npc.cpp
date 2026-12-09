@@ -29,7 +29,7 @@ namespace
     constexpr int NPC_PATH_SEGMENTS = 100;
     constexpr bool NPC_SPHERES_ENABLED = true;
     constexpr float NPC_SPHERE_SPEED = 2.25f;
-    constexpr float NPC_CUSTOMER_WAIT_OPTIONS[] = { 10.0f, 15.0f, 20.0f };
+    constexpr float NPC_CUSTOMER_WAIT_OPTIONS[] = { 20.0f, 15.0f, 10.0f };
     constexpr float NPC_DOOR_APPROACH_CLEARANCE = 0.3f;
     constexpr float NPC_DOOR_TURNAROUND_WAIT_SECONDS = 0.4f;
     constexpr float NPC_DOOR_OPEN_WAIT_SECONDS = 0.5f;
@@ -1232,6 +1232,21 @@ namespace
         glUniform1i(
             g_RenderContext.objectIdUniform,
             g_RenderContext.materialColorObjectId);
+        glm::vec3 color;
+        switch (g_Sphere.type)
+        {
+        case NPC::CharacterType::GoodNpc:
+            color = glm::vec3(0.0f, 1.0f, 0.0f);
+            break;
+        case NPC::CharacterType::Doppelganger:
+            color = Movement::ShowsInfoText()
+                ? glm::vec3(1.0f, 1.0f, 0.0f)  // Amarelo: debug
+                : glm::vec3(0.0f, 1.0f, 0.0f); // Verde: normal
+            break;
+        case NPC::CharacterType::Monster:
+            color = glm::vec3(1.0f, 0.0f, 0.0f);
+            break;
+        }
         glUniform3f(
             g_RenderContext.materialColorUniform,
             color.r,
