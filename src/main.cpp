@@ -32,6 +32,7 @@
 #include "window_behaviour.h"
 #include "window_callbacks.h"
 #include "window_threat.h"
+#include "jumpscare.h"
 
 namespace
 {
@@ -1416,6 +1417,7 @@ int main(int argc, char* argv[])
         WindowThreat::Update(
             deltaTime, Scene::AreFrontWindowsOpen());
         NPC::Update(deltaTime);
+        Jumpscare::Update(deltaTime);
         if (NPC::ShouldCloseGame() ||
             WindowBehaviour::ShouldCloseGame() ||
             WindowThreat::ShouldCloseGame())
@@ -1725,6 +1727,7 @@ int main(int argc, char* argv[])
             cameraViewActive,
             outputWidth,
             outputHeight);
+        Jumpscare::Render();
         glfwSwapBuffers(window);
         glfwPollEvents();
     }

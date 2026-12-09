@@ -5,6 +5,7 @@
 #include "player_hitbox.h"
 #include "project_paths.h"
 #include "scene.h"
+#include "jumpscare.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1479,8 +1480,10 @@ namespace NPC
         }
         else if (g_Sphere.type == CharacterType::Doppelganger)
         {
-            if (accepted)
+            if (accepted){
                 ++g_CustomerCounters.doppelgangerAccepted;
+                Jumpscare::Trigger();
+            }
             else
                 ++g_CustomerCounters.doppelgangerRejected;
         }

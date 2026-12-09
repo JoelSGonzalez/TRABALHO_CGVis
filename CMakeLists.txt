@@ -30,7 +30,7 @@ set(SOURCES
   src/window_behaviour.cpp
   src/window_threat.cpp
   src/glad.c
-
+  src/jumpscare.cpp
 )
 
 set(CMAKE_CXX_STANDARD          11)
