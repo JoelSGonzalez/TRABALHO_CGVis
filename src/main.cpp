@@ -44,6 +44,7 @@ namespace
     const glm::vec3 CorridorCameraPosition(11.85f, 2.45f, -8.85f);
     const glm::vec3 CorridorCameraWallEdgeTarget(
         7.0765f, 1.4f, -5.5106f);
+    const glm::vec3 PC_CAMERA_POSITION(-0.488, 1.214, -2.011);
     constexpr float ComputerInterfaceDepthOffset = 0.0003f;
     constexpr float OuterCameraButtonMinU = 0.12f;
     constexpr float OuterCameraButtonMaxU = 0.88f;
@@ -1267,8 +1268,7 @@ int main(int argc, char* argv[])
     Scene::LoadModel(windowGlassPath.c_str(), "data");
     const Scene::Bounds idCardBounds = Scene::GetIdCardBounds();
     const IdCardFields idCardFields = LoadIdCardFields();
-    const glm::vec3 pcCameraPosition =
-        Scene::GetSceneObjectCenter("Pc_cam");
+    const glm::vec3 pcCameraPosition = PC_CAMERA_POSITION;
     const glm::vec3 computerPosition =
         Scene::GetSceneObjectCenter("Computer");
     const glm::vec3 pcCameraDirection =
@@ -1343,6 +1343,7 @@ int main(int argc, char* argv[])
     Scene::PrintVirtualObjectPosition("NPC_starting_point_corridor");
     Scene::PrintVirtualObjectPosition("NPC_endpoint");
     Scene::PrintVirtualObjectPosition("NPC_starting_point_yard");
+    Scene::PrintVirtualObjectPosition("Pc_cam");
 
     if (argc > 1)
         Scene::LoadModel(argv[1]);
@@ -1355,6 +1356,7 @@ int main(int argc, char* argv[])
     glCullFace(GL_BACK);
     glFrontFace(GL_CCW);
     ShadowMapping::Render(shadowResources, pointLightPositions);
+    
     RenderTarget renderTarget = {};
     std::fprintf(
         stdout,
