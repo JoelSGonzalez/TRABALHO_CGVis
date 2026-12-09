@@ -13,7 +13,7 @@
 #include <cstdio>
 
 // Implemented elsewhere.
-void Correcao_KeyCallback(int key, int action, int mods);
+//void Correcao_KeyCallback(int key, int action, int mods);
 
 namespace WindowCallbacks
 {
@@ -34,9 +34,6 @@ namespace WindowCallbacks
         {
             Context* context = static_cast<Context*>(
                 glfwGetWindowUserPointer(window));
-
-            // Preserve the original callback behavior for all key actions.
-            Correcao_KeyCallback(key, action, mods);
 
             if (context != nullptr &&
                 key == GLFW_KEY_E &&
