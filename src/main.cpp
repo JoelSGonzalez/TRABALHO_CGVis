@@ -275,7 +275,7 @@ namespace
 
         const float pixelsToNdcX = 2.0f / width;
         const float pixelsToNdcY = 2.0f / height;
-        const float radiusPixels = 15.0f;
+        const float radiusPixels = 20.0f;
         const float radiusX = radiusPixels * pixelsToNdcX;
         const float radiusY = radiusPixels * pixelsToNdcY;
         const float badgeOffsetX = 1.55f * radiusX;
@@ -305,18 +305,22 @@ namespace
                 0.88f,
                 1.0f);
             const std::string label = buttonLabels[button];
+            constexpr float buttonLabelScale = 1.5f;
+
             const float labelWidth =
-                TextRendering_StringWidth(window, label, 1.0f);
+                TextRendering_StringWidth(window, label, buttonLabelScale);
+
             TextRendering_PrintStringColored(
                 window,
                 label,
                 buttonPositions[button] - 0.5f * labelWidth,
                 -0.36f * lineHeight,
-                1.0f,
-                1.0f,
-                1.0f,
-                0.94f,
-                1.0f);
+                buttonLabelScale,
+                1.0f,  // red
+                1.0f,  // green
+                1.0f,  // blue
+                1.0f   // opacity
+);
         }
 
         const float captionScale = 2.8f;
