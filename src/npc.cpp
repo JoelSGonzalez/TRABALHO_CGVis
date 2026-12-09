@@ -980,8 +980,8 @@ namespace
         // Probabilidades de cada tipo de NPC.
         // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
         std::discrete_distribution<int> characterType({
-            0.60f,
-            0.25f,
+            0.1f,
+            0.75f,
             0.15f
         });
 
@@ -1493,6 +1493,9 @@ namespace NPC
             "Customer %s.\n",
             accepted ? "accepted" : "rejected");
         std::fflush(stdout);
+        if(g_CustomerCounters.doppelgangerAccepted  == 3){
+            g_MonsterCaughtPlayer = true;
+        }
     }
 
     void RenderInteractionTarget(GLint modelUniform)
