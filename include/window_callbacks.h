@@ -23,6 +23,8 @@ namespace WindowCallbacks
         RenderMode renderMode;
         bool shadowMapsDirty;
         bool securityCameraActive;
+        bool pcCameraActive;
+        bool cameraExitKeyDown;
         bool testFeaturesEnabled;
         double customerWaitDuration;
 

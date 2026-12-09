@@ -205,7 +205,7 @@ namespace
     void RenderCrosshairPrompt(
         GLFWwindow* window,
         const Scene::InteractionHit& hit,
-        bool securityCameraActive,
+        bool cameraActive,
         int width,
         int height)
     {
@@ -214,9 +214,9 @@ namespace
 
         std::string caption;
         std::string status;
-        if (securityCameraActive)
+        if (cameraActive)
         {
-            caption = "Click to exit security camera";
+            caption = "Press E to return to player camera";
         }
         else if (hit.target == Scene::InteractionTarget::Customer)
         {
@@ -630,6 +630,32 @@ int main(int argc, char* argv[])
     const std::string windowGlassPath =
         ProjectPaths::Resolve("data/window_glass.obj");
     Scene::LoadModel(windowGlassPath.c_str(), "data");
+    const glm::vec3 pcCameraPosition =
+        Scene::GetSceneObjectCenter("Pc_cam");
+    const glm::vec3 computerPosition =
+        Scene::GetSceneObjectCenter("Computer");
+    const glm::vec3 pcCameraDirection =
+        computerPosition - pcCameraPosition;
+    const float pcCameraDirectionLength =
+        glm::length(pcCameraDirection);
+    if (pcCameraDirectionLength <= 1e-6f)
+    {
+        throw std::runtime_error(
+            "Pc_cam and Computer centers must be different.");
+    }
+    const glm::vec3 pcCameraFront =
+        pcCameraDirection / pcCameraDirectionLength;
+    const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+    glm::vec3 pcCameraUp =
+        worldUp - glm::dot(worldUp, pcCameraFront) * pcCameraFront;
+    if (glm::length(pcCameraUp) <= 1e-6f)
+    {
+        const glm::vec3 fallbackUp(1.0f, 0.0f, 0.0f);
+        pcCameraUp =
+            fallbackUp -
+            glm::dot(fallbackUp, pcCameraFront) * pcCameraFront;
+    }
+    pcCameraUp = glm::normalize(pcCameraUp);
     const ShaderProgram::Uniforms& uniforms = shaderProgram.uniforms;
     const NPC::RenderContext npcRenderContext = {
         uniforms.model,
@@ -708,7 +734,10 @@ int main(int argc, char* argv[])
         WindowBehaviour::Update(
             deltaTime, Scene::AreFrontWindowsOpen());
         NPC::Update(deltaTime);
-        if (!callbackContext.securityCameraActive)
+        const bool cameraViewActive =
+            callbackContext.securityCameraActive ||
+            callbackContext.pcCameraActive;
+        if (!cameraViewActive && !callbackContext.cameraExitKeyDown)
         {
             Movement::UpdateCamera(window, deltaTime);
             PlayerHitbox::Update(Movement::GetCameraPosition());
@@ -718,12 +747,16 @@ int main(int argc, char* argv[])
         const glm::vec3 cameraPosition =
             callbackContext.securityCameraActive
             ? CorridorCameraPosition
-            : Movement::GetCameraPosition();
+            : callbackContext.pcCameraActive
+                ? pcCameraPosition
+                : Movement::GetCameraPosition();
         const glm::vec3 cameraFront =
             callbackContext.securityCameraActive
             ? glm::normalize(
                 CorridorCameraWallEdgeTarget - CorridorCameraPosition)
-            : Movement::GetCameraFront();
+            : callbackContext.pcCameraActive
+                ? pcCameraFront
+                : Movement::GetCameraFront();
         const float interactionDistance =
             callbackContext.securityCameraActive
             ? 20.0f
@@ -732,8 +765,10 @@ int main(int argc, char* argv[])
             callbackContext.securityCameraActive
             ? GetCameraViewInteractionHit(
                 cameraPosition, cameraFront, interactionDistance)
-            : Scene::GetInteractionHit(
-                cameraPosition, cameraFront, interactionDistance);
+            : callbackContext.pcCameraActive
+                ? Scene::InteractionHit{}
+                : Scene::GetInteractionHit(
+                    cameraPosition, cameraFront, interactionDistance);
         int outputWidth = 0;
         int outputHeight = 0;
         glfwGetFramebufferSize(window, &outputWidth, &outputHeight);
@@ -769,7 +804,8 @@ int main(int argc, char* argv[])
             uniforms.securityCameraActive,
             callbackContext.securityCameraActive ? 1 : 0);
 
-        const glm::vec3 cameraUp(0.0f, 1.0f, 0.0f);
+        const glm::vec3 cameraUp =
+            callbackContext.pcCameraActive ? pcCameraUp : worldUp;
         const glm::mat4 view = glm::lookAt(
             cameraPosition,
             cameraPosition + cameraFront,
@@ -777,7 +813,7 @@ int main(int argc, char* argv[])
         const float nearPlane = -0.1f;
         const float farPlane = -100.0f;
         glm::mat4 projection;
-        if (callbackContext.securityCameraActive ||
+        if (cameraViewActive ||
             Movement::UsesPerspectiveProjection())
         {
             const float fieldOfView = 3.141592f / 3.0f;
@@ -831,10 +867,10 @@ int main(int argc, char* argv[])
         ShadowMapping::BindForSceneRendering(shadowResources, uniforms);
 
         Scene::Render(view, uniforms, textureImage0);
-        if (!callbackContext.securityCameraActive)
+        if (!cameraViewActive)
             Scene::RenderHeldSnack(view, uniforms);
         NPC::Draw();
-        if (!callbackContext.securityCameraActive)
+        if (!cameraViewActive)
         {
             RenderInteractionMask(
                 interactionHit,
@@ -863,7 +899,7 @@ int main(int argc, char* argv[])
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, outputWidth, outputHeight);
-        if (!callbackContext.securityCameraActive &&
+        if (!cameraViewActive &&
             interactionHit.target != Scene::InteractionTarget::None)
         {
             CompositeInteractionOutline(
@@ -890,7 +926,7 @@ int main(int argc, char* argv[])
         RenderCrosshairPrompt(
             window,
             interactionHit,
-            callbackContext.securityCameraActive,
+            cameraViewActive,
             outputWidth,
             outputHeight);
         glfwSwapBuffers(window);

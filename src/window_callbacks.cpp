@@ -37,8 +37,29 @@ namespace WindowCallbacks
             // Preserve the original callback behavior for all key actions.
             Correcao_KeyCallback(key, action, mods);
 
+            if (context != nullptr &&
+                key == GLFW_KEY_E &&
+                action == GLFW_RELEASE &&
+                context->cameraExitKeyDown)
+            {
+                context->cameraExitKeyDown = false;
+                return;
+            }
+
             if (action != GLFW_PRESS)
                 return;
+
+            if (context != nullptr &&
+                key == GLFW_KEY_E &&
+                (context->securityCameraActive ||
+                 context->pcCameraActive))
+            {
+                context->securityCameraActive = false;
+                context->pcCameraActive = false;
+                context->cameraExitKeyDown = true;
+                Movement::SetMouseLookEnabled(true);
+                return;
+            }
 
             switch (key)
             {
@@ -120,6 +141,16 @@ namespace WindowCallbacks
                 }
                 break;
 
+            case GLFW_KEY_C:
+                if (context == nullptr || context->pcCameraActive)
+                    break;
+
+                context->securityCameraActive =
+                    !context->securityCameraActive;
+                Movement::SetMouseLookEnabled(
+                    !context->securityCameraActive);
+                break;
+
             case GLFW_KEY_R:
                 if (context == nullptr || context->shaderProgram == nullptr)
                     break;
@@ -145,12 +176,9 @@ namespace WindowCallbacks
             Context* context = static_cast<Context*>(
                 glfwGetWindowUserPointer(window));
 
-            if (context != nullptr && context->securityCameraActive)
-            {
-                context->securityCameraActive = false;
-                Movement::SetMouseLookEnabled(true);
+            if (context != nullptr &&
+                (context->securityCameraActive || context->pcCameraActive))
                 return;
-            }
 
             const Scene::InteractionResult interaction =
                 Scene::InteractWithTarget(
@@ -163,7 +191,7 @@ namespace WindowCallbacks
             if (target == Scene::InteractionTarget::ComputerScreen &&
                 context != nullptr)
             {
-                context->securityCameraActive = true;
+                context->pcCameraActive = true;
                 Movement::SetMouseLookEnabled(false);
             }
             else if (
@@ -187,6 +215,8 @@ namespace WindowCallbacks
           renderMode(RenderMode::ShadowsReducedResolution),
           shadowMapsDirty(false),
           securityCameraActive(false),
+          pcCameraActive(false),
+          cameraExitKeyDown(false),
           testFeaturesEnabled(false),
           customerWaitDuration(NPC::GetSelectedCustomerWaitDuration())
     {
