@@ -48,7 +48,8 @@ void TextRendering_PrintCircle(
     float red,
     float green,
     float blue,
-    float opacity);
+    float opacity,
+    float outlineThickness);
 void TextRendering_PrintMatrix(
     GLFWwindow* window,
     glm::mat4 matrix,
