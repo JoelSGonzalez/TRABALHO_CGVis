@@ -346,6 +346,74 @@ void TextRendering_PrintStringColored(
     }
 }
 
+void TextRendering_PrintStringOutlined(
+    GLFWwindow* window,
+    const std::string& str,
+    float x,
+    float y,
+    float scale,
+    float red,
+    float green,
+    float blue,
+    float opacity,
+    float outlineThickness)
+{
+    int width, height;
+    glfwGetWindowSize(window, &width, &height);
+
+    if (width == 0 || height == 0)
+        return;
+
+    // Considera a escala global e a escala específica do texto.
+    const float effectiveScale = scale * textscale;
+
+    // Deslocamento proporcional ao tamanho dos glifos.
+    const float offsetX =
+        outlineThickness * effectiveScale / width;
+
+    const float offsetY =
+        outlineThickness * effectiveScale / height;
+
+    // O contorno é desenhado em oito direções.
+    const float offsets[8][2] = {
+        {-offsetX,  0.0f},
+        { offsetX,  0.0f},
+        { 0.0f, -offsetY},
+        { 0.0f,  offsetY},
+        {-offsetX, -offsetY},
+        {-offsetX,  offsetY},
+        { offsetX, -offsetY},
+        { offsetX,  offsetY}
+    };
+
+    // Desenha primeiro o contorno preto.
+    for (const auto& offset : offsets)
+    {
+        TextRendering_PrintStringColored(
+            window,
+            str,
+            x + offset[0],
+            y + offset[1],
+            scale,
+            0.0f,
+            0.0f,
+            0.0f,
+            opacity);
+    }
+
+    // Desenha o texto original por cima.
+    TextRendering_PrintStringColored(
+        window,
+        str,
+        x,
+        y,
+        scale,
+        red,
+        green,
+        blue,
+        opacity);
+}
+
 float TextRendering_StringWidth(
     GLFWwindow* window,
     const std::string& text,
