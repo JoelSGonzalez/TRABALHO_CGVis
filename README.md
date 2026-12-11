@@ -18,7 +18,7 @@ Obs: O uso de IA para escrever o relatório é proibido
 
 
 ## Aplicação desenvolvida - INFNAF
-A aplicação desenvolvida é um jogo completamente novo, com mecânicas e estética inspiradas nos jogos Shift At Midnight, Five Nights At Freddy's, entre outros de gêneros semelhantes. Nele, você é um atendente da lojinha do Diretório Acadêmico da Computação e precisa atender os alunos que ficaram trabalhando durante a madrugada, entretanto, não há apenas alunos circulando pelo Instituto de Informática nesse horário, alguns Doppelgangers também estão presentes se passando por alunos, bem como outros monstros terríveis. Atenda os clientes, verifique suas informações para garantir que são pessoas de verdade, cuide das janelas para o monstro entrar, reponha os estoques e não deixe A Coisa entrar!
+A aplicação desenvolvida é um jogo completamente novo, com mecânicas e estética inspiradas nos jogos Shift At Midnight, Five Nights At Freddy's, entre outros de gêneros semelhantes. Nele, você é um atendente da lojinha do Diretório Acadêmico da Computação e precisa atender os alunos que ficaram trabalhando durante a madrugada, entretanto, não há apenas alunos circulando pelo Instituto de Informática nesse horário, alguns Doppelgangers também estão presentes se passando por alunos, bem como outros monstros terríveis. Atenda os clientes, verifique suas informações para garantir que são pessoas de verdade, cuide das janelas para o monstro não entrar, reponha os estoques e não deixe A Coisa entrar!
 
 ## Funcionalidade extra
 
@@ -43,11 +43,11 @@ A IA nos ajudou a acelerar o desenvolvimento do projeto, permitindo que focásse
 ## Tutorial
 Como dito na Aplicação Desenvolvida, o jogador têm de cumprir tarefas durante o expediente para não ser morto, sendo elas:
 - Não manter a janela fechada por muito tempo, o cheiro do banheiro acima irá acumular, e ao chegar ao máximo, o jogador morrerá sufocado;
-- Ao deixar a janela aberta por muito tempo, um monstro será atraído para ela, então o jogador deve mantê-la fechada por um tempo determinado até o mesmo vá embora, e abrir novamente em seguida;
-- Alguns clientes da lojinha são DOppelgangers, seres que visualmente são iguais a um ser humano, mas falham em copiar as informações corretas. Ao chegar um cliente na loja, verifique suas informações no computador e no cartão, se ambas não corresponderem, então o jogador deve recusar o Doppelganger. Caso o jogador aceite até três Doppelgangers, ele será morto.
+- Ao deixar a janela aberta por muito tempo, um monstro será atraído para ela, então o jogador deve mantê-la fechada por um tempo determinado até que o mesmo vá embora, e abrir novamente em seguida;
+- Alguns clientes da lojinha são Doppelgangers, seres que visualmente são iguais a um ser humano, mas falham em copiar as informações corretas. Ao chegar um cliente na loja, verifique suas informações no computador e no cartão, se ambas não corresponderem, então o jogador deve recusar o Doppelganger. Caso o jogador aceite até três Doppelgangers, ele será morto.
 - Naturalmente, a lojinha não quer perder clientes, então clientes verdadeiros não podem ser recusados. Caso um cliente chegue, e a porta esteja fechada, a loja perde um cliente (independente de ser um Doppelganger ou uma pessoa), então feche as portas apenas quando ver o monstro chegando.
 - Um monstro irá aparecer em algum momento do turno, então verifique a câmera externa constantemente para ver sua chegada, ele não irá entrar caso a porta esteje fechada.
--  Quando um cliente for aceito, ele irá levar um produto. Vá até o armário, pegue um salgadinho e reponha-o na estante;
+- Quando um cliente for aceito, ele irá levar um produto. Vá até o armário, pegue um salgadinho e reponha-o na estante;
 
 ## Atalhos
 - Movimentação feita através do padrão WASD;

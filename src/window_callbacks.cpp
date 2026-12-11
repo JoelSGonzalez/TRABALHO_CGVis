@@ -162,16 +162,6 @@ namespace WindowCallbacks
                 }
                 break;
 
-            case GLFW_KEY_C:
-                if (context == nullptr || context->pcCameraActive)
-                    break;
-
-                context->securityCameraActive =
-                    !context->securityCameraActive;
-                Movement::SetMouseLookEnabled(
-                    !context->securityCameraActive);
-                break;
-
             case GLFW_KEY_R:
                 if (context == nullptr || context->shaderProgram == nullptr)
                     break;
