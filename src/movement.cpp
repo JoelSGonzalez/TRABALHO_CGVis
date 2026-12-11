@@ -426,8 +426,8 @@ namespace Movement
 
         if (!g_RightMouseButtonPressed && !g_MiddleMouseButtonPressed)
         {
-            g_CameraTheta += 0.0001f * dx;
-            g_CameraPhi -= 0.0001f * dy;
+            g_CameraTheta += 0.01f * dx;
+            g_CameraPhi -= 0.01f * dy;
 
             const float phimax = 3.141592f / 2.0f - 0.01f;
             const float phimin = -phimax;

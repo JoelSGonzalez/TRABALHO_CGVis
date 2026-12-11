@@ -22,12 +22,12 @@ A aplicação desenvolvida é um jogo completamente novo, com mecânicas e esté
 
 ## Funcionalidade extra
 
-(Joel)
+A funcionalidade extra que definimos para o projeto foi o _picking_, utilizando um raio a partir do centro da câmera e calculando a colisão desse raio contra objetos interagíveis. A distância máxima desse raio foi determinada testando e ajustando o valor até um ponto satisfátório. Esse mesmo sistema é usado para carregar os produtos de um lugar a outro.
 
 ## Contribuições:
 Ambos contribuiram de formas parecidas no trabalho, mesclando quais funcionalidades implementariam, mas de forma geral, Nickolas ficou responsável por questões gráficas, enquanto Joel por mecânicas.
-Nickolas:, como a criação do mapa, aplicação do modelo de iluminação Blinn-Phong, efeitos visuais como a neblina externa, movimentação do personagem por delta Time, sistema de estoque e reestoque (reutilizando o Picking gerado pelo Joel)e aplicação das texturas.
-Joel: escrever aqui
+Nickolas: Criação do mapa, aplicação do modelo de iluminação Blinn-Phong, efeitos visuais como a neblina externa, movimentação do personagem por delta Time, sistema de estoque e reestoque (reutilizando o Picking gerado pelo Joel) e aplicação das texturas, checagem de informações dos clientes.
+Joel: Objetos movíveis na cena (porta e janelas), implementação do caminho dos NPCs via curvas de Bézier cúbicas, implementação inicial do sistema de contorno para destaque da interação, refatoração, criação e comportamento dos clientes.
 
 Ambos participaram da especificação do projeto, escolha de assets e definição de mecânicas.
 
