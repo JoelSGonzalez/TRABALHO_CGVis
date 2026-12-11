@@ -22,7 +22,7 @@ A aplicação desenvolvida é um jogo completamente novo, com mecânicas e esté
 
 ## Funcionalidade extra
 
-(Joel)
+A funcionalidade extra que definimos para o projeto foi o _picking_, utilizando um raio a partir do centro da câmera e calculando a colisão desse raio contra objetos interagíveis. A distância máxima desse raio foi determinada testando e ajustando o valor até um ponto satisfátório. Esse mesmo sistema é usado para carregar os produtos de um lugar a outro.
 
 ## Contribuições:
 Ambos contribuiram de formas parecidas no trabalho, mesclando quais funcionalidades implementariam, mas de forma geral, Nickolas ficou responsável por questões gráficas, enquanto Joel por mecânicas.
