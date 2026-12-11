@@ -49,6 +49,7 @@ namespace
     constexpr float FogDensity = 1.2f;
     constexpr float InteractionOutlineThicknessPixels = 10.0f;
     constexpr float NpcModelHeadingOffsetDegrees = 90.0f;
+    constexpr float WindowMonsterRotationYDegrees = 90.0f;
     const glm::vec3 FogColor(0.001f, 0.0009f, 0.0012f);
     const glm::vec3 CorridorCameraPosition(11.85f, 2.45f, -8.85f);
     const glm::vec3 CorridorCameraWallEdgeTarget(
@@ -1723,7 +1724,8 @@ int main(int argc, char* argv[])
                 glm::vec3(1.0f, 2.0f, 1.0f),
                 uniforms,
                 textureImage0,
-                "Monster_NPC");
+                "Monster_NPC",
+                glm::radians(WindowMonsterRotationYDegrees));
 
         }
         if (!cameraViewActive)
