@@ -26,8 +26,8 @@ A aplicação desenvolvida é um jogo completamente novo, com mecânicas e esté
 
 ## Contribuições:
 Ambos contribuiram de formas parecidas no trabalho, mesclando quais funcionalidades implementariam, mas de forma geral, Nickolas ficou responsável por questões gráficas, enquanto Joel por mecânicas.
-Nickolas:, como a criação do mapa, aplicação do modelo de iluminação Blinn-Phong, efeitos visuais como a neblina externa, movimentação do personagem por delta Time, sistema de estoque e reestoque (reutilizando o Picking gerado pelo Joel)e aplicação das texturas.
-Joel: escrever aqui
+Nickolas: Criação do mapa, aplicação do modelo de iluminação Blinn-Phong, efeitos visuais como a neblina externa, movimentação do personagem por delta Time, sistema de estoque e reestoque (reutilizando o Picking gerado pelo Joel) e aplicação das texturas, checagem de informações dos clientes.
+Joel: Objetos movíveis na cena (porta e janelas), implementação do caminho dos NPCs via curvas de Bézier cúbicas, implementação inicial do sistema de contorno para destaque da interação, refatoração, criação e comportamento dos clientes.
 
 Ambos participaram da especificação do projeto, escolha de assets e definição de mecânicas.
 
