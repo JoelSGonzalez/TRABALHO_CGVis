@@ -1154,7 +1154,9 @@ namespace Scene
     const glm::vec3& center,
     const glm::vec3& dimensions,
     const ShaderProgram::Uniforms& uniforms,
-    GLuint sphereTexture, const std::string& npcName)
+    GLuint sphereTexture,
+    const std::string& npcName,
+    float rotationYRadians)
     {
         glm::vec3 bboxMin(std::numeric_limits<float>::max());
         glm::vec3 bboxMax(std::numeric_limits<float>::lowest());
@@ -1190,6 +1192,8 @@ namespace Scene
 
         glm::mat4 model(1.0f);
         model = glm::translate(model, center);
+        model = glm::rotate(
+            model, rotationYRadians, glm::vec3(0.0f, 1.0f, 0.0f));
         model = glm::scale(model, scale);
         model = glm::translate(model, -modelCenter);
 

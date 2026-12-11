@@ -44,11 +44,12 @@ namespace Scene
     };
 
     void RenderNpcModel(
-    const glm::vec3& center,
-    const glm::vec3& dimensions,
-    const ShaderProgram::Uniforms& uniforms,
-    GLuint sphereTexture
-    , const std::string& npcName);
+        const glm::vec3& center,
+        const glm::vec3& dimensions,
+        const ShaderProgram::Uniforms& uniforms,
+        GLuint sphereTexture,
+        const std::string& npcName,
+        float rotationYRadians = 0.0f);
 
 
     struct InteractionHit

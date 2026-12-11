@@ -627,6 +627,32 @@ namespace
             (points[upperIndex] - points[upperIndex - 1]) * segmentPosition;
     }
 
+    bool GetRouteFacingDirection(
+        size_t routeIndex,
+        float distance,
+        bool reversed,
+        glm::vec3& direction)
+    {
+        constexpr float DirectionSampleDistance = 0.1f;
+        const float routeLength = g_RouteLengths[routeIndex];
+        const float sampleBefore =
+            std::max(distance - DirectionSampleDistance, 0.0f);
+        const float sampleAfter =
+            std::min(distance + DirectionSampleDistance, routeLength);
+        direction =
+            GetRoutePosition(routeIndex, sampleAfter) -
+            GetRoutePosition(routeIndex, sampleBefore);
+        if (reversed)
+            direction = -direction;
+        direction.y = 0.0f;
+        const float directionLength = glm::length(direction);
+        if (directionLength <= 1e-4f)
+            return false;
+
+        direction /= directionLength;
+        return true;
+    }
+
     size_t GetNavigationIndex(
         const NavigationGrid& grid,
         size_t column,
@@ -981,9 +1007,9 @@ namespace
         // Probabilidades de cada tipo de NPC.
         // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
         std::discrete_distribution<int> characterType({
+            1.0f,
             0.0f,
-            0.0f,
-            1.0f
+            0.0f
         });
 
         g_Sphere.routeIndex =
@@ -1388,6 +1414,51 @@ namespace NPC
         hitbox.center =
             g_Sphere.position + glm::vec3(0.0f, hitbox.radii.y, 0.0f);
         return true;
+    }
+
+    bool GetFacingDirection(glm::vec3& direction)
+    {
+        if (!NPC_SPHERES_ENABLED ||
+            g_Sphere.state == SphereState::Unloaded)
+        {
+            return false;
+        }
+
+        if (g_Sphere.state == SphereState::Chasing)
+        {
+            if (g_MonsterPathIndex < g_MonsterPath.size())
+            {
+                direction =
+                    g_MonsterPath[g_MonsterPathIndex] - g_Sphere.position;
+            }
+            else if (g_MonsterPath.size() > 1)
+            {
+                direction =
+                    g_MonsterPath.back() -
+                    g_MonsterPath[g_MonsterPath.size() - 2];
+            }
+            else
+            {
+                return false;
+            }
+
+            direction.y = 0.0f;
+            const float directionLength = glm::length(direction);
+            if (directionLength <= 1e-4f)
+                return false;
+            direction /= directionLength;
+            return true;
+        }
+
+        const bool returning =
+            g_Sphere.state == SphereState::Returning ||
+            (g_Sphere.state == SphereState::Waiting &&
+             g_Sphere.doorExitInProgress);
+        return GetRouteFacingDirection(
+            g_Sphere.routeIndex,
+            g_Sphere.distanceAlongRoute,
+            returning,
+            direction);
     }
 
     bool GetCharacterType(CharacterType& type)

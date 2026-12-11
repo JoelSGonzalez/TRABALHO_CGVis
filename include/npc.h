@@ -60,6 +60,7 @@ namespace NPC
     void Update(float deltaTime);
     void Draw();
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
+    bool GetFacingDirection(glm::vec3& direction);
     bool GetCharacterType(CharacterType& type);
     bool GetStudentInfo(StudentInfo& source, StudentInfo& presented);
     CustomerCounters GetCustomerCounters();
