@@ -1975,6 +1975,52 @@ namespace Scene
     }
 
     void Render(
+        const ShaderProgram::Uniforms& uniforms,
+        GLuint sphereTexture)
+    {
+        const glm::mat4 identity(1.0f);
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+            if (IsPathDefinitionObject(object) ||
+                IsIdCardObject(object.name) ||
+                object.name == "Monster_NPC")
+                continue;
+            if (object.opacity < 1.0f)
+                continue;
+            if (object.name == "main_entry_door_barrier")
+            {
+                DrawSceneObject(
+                    object,
+                    SPHERE,
+                    sphereTexture,
+                    uniforms,
+                    GetEntryDoorModel(object));
+                continue;
+            }
+
+            const auto placements = g_ObjectPlacements.find(object.name);
+            if (placements == g_ObjectPlacements.end())
+            {
+                DrawSceneObject(
+                    object, SPHERE, sphereTexture, uniforms, identity);
+                continue;
+            }
+
+            const glm::vec3& pivot = g_ObjectPivots.at(object.name);
+            for (const ObjectPlacement& placement : placements->second)
+            {
+                DrawSceneObject(
+                    object,
+                    SPHERE,
+                    sphereTexture,
+                    uniforms,
+                    GetObjectPlacementModel(placement, pivot));
+            }
+        }
+    }
+
+    void RenderTransparent(
         const glm::mat4& view,
         const ShaderProgram::Uniforms& uniforms,
         GLuint sphereTexture)
@@ -2005,77 +2051,48 @@ namespace Scene
         {
             const SceneObject& object = entry.second;
             if (IsPathDefinitionObject(object) ||
-                IsIdCardObject(object.name))
-                continue;
-            if (object.opacity < 1.0f)
+                IsIdCardObject(object.name) ||
+                object.name == "Monster_NPC" ||
+                object.opacity >= 1.0f)
             {
-                const glm::vec3 localCenter =
-                    (object.bboxMin + object.bboxMax) * 0.5f;
-                const auto placements =
-                    g_ObjectPlacements.find(object.name);
-                if (placements != g_ObjectPlacements.end())
-                {
-                    const glm::vec3& pivot =
-                        g_ObjectPivots.at(object.name);
-                    for (const ObjectPlacement& placement :
-                        placements->second)
-                    {
-                        const glm::mat4 model =
-                            GetObjectPlacementModel(placement, pivot);
-                        addTransparentDraw(
-                            object,
-                            model,
-                            glm::vec3(
-                                model * glm::vec4(localCenter, 1.0f)));
-                    }
-                }
-                else if (object.name == "window_glass")
-                {
-                    for (size_t instanceIndex = 0;
-                         instanceIndex < WindowGlassInstances().size();
-                         ++instanceIndex)
-                    {
-                        addTransparentDraw(
-                            object,
-                            GetWindowGlassModel(instanceIndex),
-                            TransformWindowGlassPoint(
-                                instanceIndex, localCenter));
-                    }
-                }
-                else
-                {
-                    addTransparentDraw(object, identity, localCenter);
-                }
-                continue;
-            }
-            if (object.name == "main_entry_door_barrier")
-            {
-                DrawSceneObject(
-                    object,
-                    SPHERE,
-                    sphereTexture,
-                    uniforms,
-                    GetEntryDoorModel(object));
                 continue;
             }
 
-            const auto placements = g_ObjectPlacements.find(object.name);
-            if (placements == g_ObjectPlacements.end())
+            const glm::vec3 localCenter =
+                (object.bboxMin + object.bboxMax) * 0.5f;
+            const auto placements =
+                g_ObjectPlacements.find(object.name);
+            if (placements != g_ObjectPlacements.end())
             {
-                DrawSceneObject(
-                    object, SPHERE, sphereTexture, uniforms, identity);
-                continue;
+                const glm::vec3& pivot =
+                    g_ObjectPivots.at(object.name);
+                for (const ObjectPlacement& placement : placements->second)
+                {
+                    const glm::mat4 model =
+                        GetObjectPlacementModel(placement, pivot);
+                    addTransparentDraw(
+                        object,
+                        model,
+                        glm::vec3(
+                            model * glm::vec4(localCenter, 1.0f)));
+                }
             }
-
-            const glm::vec3& pivot = g_ObjectPivots.at(object.name);
-            for (const ObjectPlacement& placement : placements->second)
+            else if (object.name == "window_glass")
             {
-                DrawSceneObject(
-                    object,
-                    SPHERE,
-                    sphereTexture,
-                    uniforms,
-                    GetObjectPlacementModel(placement, pivot));
+                for (size_t instanceIndex = 0;
+                     instanceIndex < WindowGlassInstances().size();
+                     ++instanceIndex)
+                {
+                    addTransparentDraw(
+                        object,
+                        GetWindowGlassModel(instanceIndex),
+                        TransformWindowGlassPoint(
+                            instanceIndex, localCenter));
+                }
+            }
+            else
+            {
+                addTransparentDraw(object, identity, localCenter);
             }
         }
 

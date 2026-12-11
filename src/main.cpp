@@ -1663,7 +1663,7 @@ int main(int argc, char* argv[])
             FogColor.b);
         ShadowMapping::BindForSceneRendering(shadowResources, uniforms);
 
-        Scene::Render(view, uniforms, textureImage0);
+        Scene::Render(uniforms, textureImage0);
         if (idCardVisible)
             Scene::RenderIdCard(idCardModel, uniforms);
         if (callbackContext.pcCameraActive)
@@ -1719,6 +1719,7 @@ int main(int argc, char* argv[])
         {   
             const int windowOffset = 1;
             windowMonsterFloorPosition.y += npcHitbox.radii.y + windowOffset;
+            windowMonsterFloorPosition.z -= 0.5f;
             Scene::RenderNpcModel(
                 windowMonsterFloorPosition,
                 glm::vec3(1.0f, 2.0f, 1.0f),
@@ -1728,6 +1729,7 @@ int main(int argc, char* argv[])
                 glm::radians(WindowMonsterRotationYDegrees));
 
         }
+        Scene::RenderTransparent(view, uniforms, textureImage0);
         if (!cameraViewActive)
         {
             RenderInteractionMask(

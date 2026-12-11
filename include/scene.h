@@ -105,6 +105,9 @@ namespace Scene
         GLenum wrapMode = GL_CLAMP_TO_EDGE,
         GLuint textureUnit = 0);
     void Render(
+        const ShaderProgram::Uniforms& uniforms,
+        GLuint sphereTexture);
+    void RenderTransparent(
         const glm::mat4& view,
         const ShaderProgram::Uniforms& uniforms,
         GLuint sphereTexture);
