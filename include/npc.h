@@ -61,14 +61,13 @@ namespace NPC
     void Draw();
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox);
     bool GetFacingDirection(glm::vec3& direction);
+    bool GetFacingRotationY(float& rotationYRadians);
     bool GetCharacterType(CharacterType& type);
     bool GetStudentInfo(StudentInfo& source, StudentInfo& presented);
     CustomerCounters GetCustomerCounters();
     bool ShouldCloseGame();
     bool IsMonsterCaughtPlayer();
     bool IsGoodNpcRejected();
-    void RenderInteractionTarget(GLint modelUniform);
-
     bool IsCustomerWaiting();
     bool GetCustomerTimeRemaining(float& seconds);
     void CycleCustomerWaitDuration();

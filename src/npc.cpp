@@ -30,6 +30,7 @@ namespace
     constexpr int NPC_PATH_SEGMENTS = 100;
     constexpr bool NPC_SPHERES_ENABLED = true;
     constexpr float NPC_SPHERE_SPEED = 2.25f;
+    constexpr float NPC_MODEL_HEADING_OFFSET_DEGREES = 90.0f;
     constexpr float NPC_CUSTOMER_WAIT_OPTIONS[] = { 20.0f, 15.0f, 10.0f };
     constexpr float NPC_DOOR_APPROACH_CLEARANCE = 0.3f;
     constexpr float NPC_DOOR_TURNAROUND_WAIT_SECONDS = 0.4f;
@@ -1461,6 +1462,18 @@ namespace NPC
             direction);
     }
 
+    bool GetFacingRotationY(float& rotationYRadians)
+    {
+        glm::vec3 direction;
+        if (!GetFacingDirection(direction))
+            return false;
+
+        rotationYRadians =
+            std::atan2(direction.x, direction.z) +
+            glm::radians(NPC_MODEL_HEADING_OFFSET_DEGREES);
+        return true;
+    }
+
     bool GetCharacterType(CharacterType& type)
     {
         if (!NPC_SPHERES_ENABLED ||
@@ -1577,25 +1590,6 @@ namespace NPC
         ++g_CustomerCounters.goodNpcRejected;
         std::fprintf(stdout, "Customer rejected at door.\n");
         std::fflush(stdout);
-    }
-
-    void RenderInteractionTarget(GLint modelUniform)
-    {
-        if (!IsCustomerWaiting())
-            return;
-
-        PlayerHitbox::EllipsoidShape hitbox;
-        if (!GetHitbox(hitbox))
-            return;
-
-        glm::mat4 model(1.0f);
-        model = glm::translate(model, hitbox.center);
-        model = glm::scale(model, hitbox.radii);
-        glUniformMatrix4fv(
-            modelUniform, 1, GL_FALSE, glm::value_ptr(model));
-        glBindVertexArray(g_SphereVertexArray);
-        glDrawArrays(GL_TRIANGLES, 0, g_SphereVertexCount);
-        glBindVertexArray(0);
     }
 
     void TogglePathVisibility()

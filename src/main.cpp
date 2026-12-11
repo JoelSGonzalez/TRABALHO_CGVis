@@ -48,7 +48,6 @@ namespace
     constexpr float FogEndDistance = 3.1f;
     constexpr float FogDensity = 1.2f;
     constexpr float InteractionOutlineThicknessPixels = 10.0f;
-    constexpr float NpcModelHeadingOffsetDegrees = 90.0f;
     constexpr float WindowMonsterRotationYDegrees = 90.0f;
     const glm::vec3 FogColor(0.001f, 0.0009f, 0.0012f);
     const glm::vec3 CorridorCameraPosition(11.85f, 2.45f, -8.85f);
@@ -1697,14 +1696,8 @@ int main(int argc, char* argv[])
         ModelNames = "Female_NPC";
         }
 
-        glm::vec3 npcDirection;
         float npcRotationY = 0.0f;
-        if (NPC::GetFacingDirection(npcDirection))
-        {
-            npcRotationY =
-                std::atan2(npcDirection.x, npcDirection.z) +
-                glm::radians(NpcModelHeadingOffsetDegrees);
-        }
+        NPC::GetFacingRotationY(npcRotationY);
 
         Scene::RenderNpcModel(
             npcHitbox.center,

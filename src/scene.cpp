@@ -824,6 +824,84 @@ namespace Scene
             DrawVirtualObject(object, uniforms);
         }
 
+        bool GetNpcModelTransform(
+            const glm::vec3& center,
+            const glm::vec3& dimensions,
+            const std::string& npcName,
+            float rotationYRadians,
+            glm::mat4& model)
+        {
+            glm::vec3 bboxMin(std::numeric_limits<float>::max());
+            glm::vec3 bboxMax(std::numeric_limits<float>::lowest());
+            bool found = false;
+            for (const auto& entry : g_VirtualScene)
+            {
+                const SceneObject& object = entry.second;
+                if (object.name != npcName)
+                    continue;
+
+                bboxMin = glm::min(bboxMin, object.bboxMin);
+                bboxMax = glm::max(bboxMax, object.bboxMax);
+                found = true;
+            }
+
+            if (!found)
+                return false;
+
+            const glm::vec3 modelDimensions = bboxMax - bboxMin;
+            if (modelDimensions.x <= 0.0f ||
+                modelDimensions.y <= 0.0f ||
+                modelDimensions.z <= 0.0f)
+            {
+                return false;
+            }
+
+            const glm::vec3 modelCenter = (bboxMin + bboxMax) * 0.5f;
+            model = glm::translate(glm::mat4(1.0f), center);
+            model = glm::rotate(
+                model, rotationYRadians, glm::vec3(0.0f, 1.0f, 0.0f));
+            model = glm::scale(model, dimensions / modelDimensions);
+            model = glm::translate(model, -modelCenter);
+            return true;
+        }
+
+        void DrawNpcModelMask(
+            const glm::vec3& center,
+            const glm::vec3& dimensions,
+            const std::string& npcName,
+            float rotationYRadians,
+            GLint modelUniform)
+        {
+            glm::mat4 model;
+            if (!GetNpcModelTransform(
+                    center,
+                    dimensions,
+                    npcName,
+                    rotationYRadians,
+                    model))
+            {
+                return;
+            }
+
+            glUniformMatrix4fv(
+                modelUniform, 1, GL_FALSE, glm::value_ptr(model));
+            for (const auto& entry : g_VirtualScene)
+            {
+                const SceneObject& object = entry.second;
+                if (object.name != npcName)
+                    continue;
+
+                glBindVertexArray(object.vertexArrayObjectId);
+                glDrawElements(
+                    object.renderingMode,
+                    static_cast<GLsizei>(object.numIndices),
+                    GL_UNSIGNED_INT,
+                    reinterpret_cast<void*>(
+                        object.firstIndex * sizeof(GLuint)));
+            }
+            glBindVertexArray(0);
+        }
+
         void BuildTrianglesAndAddToVirtualScene(
             ObjModel& model,
             const std::vector<MaterialTextures>& materialTextures)
@@ -1158,44 +1236,12 @@ namespace Scene
     const std::string& npcName,
     float rotationYRadians)
     {
-        glm::vec3 bboxMin(std::numeric_limits<float>::max());
-        glm::vec3 bboxMax(std::numeric_limits<float>::lowest());
-
-        bool found = false;
-
-        // Calculate the complete bounding box of the NPC model.
-        for (const auto& entry : g_VirtualScene)
+        glm::mat4 model;
+        if (!GetNpcModelTransform(
+                center, dimensions, npcName, rotationYRadians, model))
         {
-            const SceneObject& object = entry.second;
-
-            if (object.name != npcName)
-                continue;
-
-            bboxMin = glm::min(bboxMin, object.bboxMin);
-            bboxMax = glm::max(bboxMax, object.bboxMax);
-            found = true;
+            return;
         }
-
-        if (!found)
-            return;
-
-        const glm::vec3 modelDimensions = bboxMax - bboxMin;
-
-        if (modelDimensions.x <= 0.0f ||
-            modelDimensions.y <= 0.0f ||
-            modelDimensions.z <= 0.0f)
-            return;
-
-        const glm::vec3 modelCenter = (bboxMin + bboxMax) * 0.5f;
-
-        const glm::vec3 scale = dimensions / modelDimensions;
-
-        glm::mat4 model(1.0f);
-        model = glm::translate(model, center);
-        model = glm::rotate(
-            model, rotationYRadians, glm::vec3(0.0f, 1.0f, 0.0f));
-        model = glm::scale(model, scale);
-        model = glm::translate(model, -modelCenter);
 
         // Draw every material section belonging to the specified NPC.
         for (const auto& entry : g_VirtualScene)
@@ -1826,7 +1872,24 @@ namespace Scene
         }
         else if (hit.target == InteractionTarget::Customer)
         {
-            NPC::RenderInteractionTarget(modelUniform);
+            PlayerHitbox::EllipsoidShape hitbox;
+            if (!NPC::GetHitbox(hitbox))
+                return;
+
+            NPC::CharacterType characterType;
+            const char* npcName =
+                NPC::GetCharacterType(characterType) &&
+                characterType == NPC::CharacterType::Monster
+                ? "Monster_NPC"
+                : "Female_NPC";
+            float rotationYRadians = 0.0f;
+            NPC::GetFacingRotationY(rotationYRadians);
+            DrawNpcModelMask(
+                hitbox.center,
+                hitbox.radii * 2.0f,
+                npcName,
+                rotationYRadians,
+                modelUniform);
             return;
         }
         else
