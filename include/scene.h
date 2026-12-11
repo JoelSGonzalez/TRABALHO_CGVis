@@ -47,7 +47,8 @@ namespace Scene
     const glm::vec3& center,
     const glm::vec3& dimensions,
     const ShaderProgram::Uniforms& uniforms,
-    GLuint sphereTexture);
+    GLuint sphereTexture
+    , const std::string& npcName);
 
 
     struct InteractionHit

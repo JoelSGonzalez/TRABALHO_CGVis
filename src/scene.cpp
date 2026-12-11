@@ -1147,17 +1147,15 @@ namespace Scene
         }
     }
 
-
+    
 
 
     void RenderNpcModel(
     const glm::vec3& center,
     const glm::vec3& dimensions,
     const ShaderProgram::Uniforms& uniforms,
-    GLuint sphereTexture)
+    GLuint sphereTexture, const std::string& npcName)
     {
-        const std::string npcName = "Female_NPC";
-
         glm::vec3 bboxMin(std::numeric_limits<float>::max());
         glm::vec3 bboxMax(std::numeric_limits<float>::lowest());
 
@@ -1195,7 +1193,7 @@ namespace Scene
         model = glm::scale(model, scale);
         model = glm::translate(model, -modelCenter);
 
-        // Draw every material section belonging to Female_NPC.
+        // Draw every material section belonging to the specified NPC.
         for (const auto& entry : g_VirtualScene)
         {
             const SceneObject& object = entry.second;
@@ -1438,7 +1436,7 @@ namespace Scene
             for (const auto& entry : g_VirtualScene)
             {
                 const SceneObject& object = entry.second;
-                if (object.name == "Female_NPC")
+                if (object.name == "Female_NPC" || object.name == "Monster_NPC")
                 continue;
                 if (object.name != snack.first)
                     continue;

@@ -1328,7 +1328,7 @@ int main(int argc, char* argv[])
         Scene::GetSceneObjectCenter("NPC_starting_point_corridor"),
         Scene::GetSceneObjectCenter("NPC_endpoint"),
         npcRenderContext);
-
+    std::string ModelNames;
     glm::vec3 pointLightPositions[ShaderProgram::PointLightCount] = {};
     const char* gasLightObjectNames[ShaderProgram::PointLightCount] = {
         "GasstationLight_LOW",
@@ -1682,12 +1682,26 @@ int main(int argc, char* argv[])
     PlayerHitbox::EllipsoidShape npcHitbox;
 
     if (NPC::GetHitbox(npcHitbox))
-    {
+    {    
+        NPC::CharacterType characterType;
+
+        if (NPC::GetCharacterType(characterType) &&
+            characterType == NPC::CharacterType::Monster)
+        {
+            ModelNames = "Monster_NPC";
+        }
+        else
+        {
+        ModelNames = "Female_NPC";
+        }
+
         Scene::RenderNpcModel(
             npcHitbox.center,
             npcHitbox.radii * 2.0f,
             uniforms,
-            textureImage0);
+            textureImage0,
+            ModelNames
+            );
 }
         glm::vec3 windowMonsterFloorPosition;
         if (WindowThreat::GetMonsterPosition(windowMonsterFloorPosition))
