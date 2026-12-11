@@ -58,3 +58,5 @@ Como dito na Aplicação Desenvolvida, o jogador têm de cumprir tarefas durante
 - **B**: alterna entre sombras em meia resolução, sombras em resolução total, sem sombras em resolução total e sem sombras em meia resolução.
 
 ## Arquivos extras e compilação
+
+-- Todos os arquivos necessários estão neste repositório, Se o CMAKE estiver configurado, o código deve compilar e executar corretamente.
