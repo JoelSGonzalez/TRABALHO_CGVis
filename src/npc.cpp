@@ -1006,11 +1006,11 @@ namespace
         std::uniform_int_distribution<int> startingPoint(0, 1);
 
         // Probabilidades de cada tipo de NPC.
-        // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
+        // GoodNpc: 50%, Doppelganger: 30%, Monster: 15%.
         std::discrete_distribution<int> characterType({
-            1.0f,
-            0.0f,
-            0.0f
+            0.50f,
+            0.30f,
+            0.20f
         });
 
         g_Sphere.routeIndex =
