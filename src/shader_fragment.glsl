@@ -36,6 +36,10 @@ uniform vec3 default_light_color;
 uniform vec3 point_light_positions[POINT_LIGHT_COUNT];
 uniform vec3 point_light_color;
 uniform float point_light_intensity;
+uniform int npc_light_enabled;
+uniform vec3 npc_light_position;
+uniform vec3 npc_light_color;
+uniform float npc_light_intensity;
 uniform float fog_cement_start_z;
 uniform float fog_yard_boundary_x;
 uniform float fog_start_offset;
@@ -272,6 +276,25 @@ void main()
         }
         pointLighting += thisPointLighting;
     }
+    vec3 npcLighting = vec3(0.0);
+    if (npc_light_enabled != 0)
+    {
+        vec3 lightOffset = npc_light_position - p.xyz;
+        float lightDistance = length(lightOffset);
+        vec3 npcL = lightOffset / max(lightDistance, 0.0001);
+        vec3 npcHalf = normalize(npcL + v);
+        float npcDiffuse = max(dot(n, npcL), 0.0);
+        float npcSpecular = pow(
+            max(dot(n, npcHalf), 0.0),
+            max(material_shininess, 1.0));
+        float npcAttenuation = 1.0 / (
+            1.0 + 0.09 * lightDistance +
+            0.032 * lightDistance * lightDistance);
+        npcLighting = npc_light_color * npc_light_intensity *
+            npcAttenuation *
+            (diffuseReflectance * npcDiffuse +
+             specularReflectance * npcSpecular);
+    }
     vec3 emissive = has_emissive_texture != 0
         ? texture(EmissiveTexture, texcoords).rgb
         : vec3(0.0);
@@ -279,7 +302,8 @@ void main()
     if (shadow_receiver != 0 && shadows_enabled != 0)
         defaultLighting *= DirectionalShadowVisibility(p.xyz, n);
 
-    color.rgb = ambient + defaultLighting + pointLighting + emissive;
+    color.rgb =
+        ambient + defaultLighting + pointLighting + npcLighting + emissive;
     float fogDistance = max(
         fog_cement_start_z - p.z,
         p.x - fog_yard_boundary_x);

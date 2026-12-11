@@ -31,6 +31,10 @@ namespace Scene
         constexpr int FLOOR = 4;
         constexpr int TEXTURED = 5;
         constexpr int MATERIAL_COLOR = 6;
+        constexpr float NpcLocalLightIntensity = 15.0f;
+        constexpr float NpcLocalLightForwardOffset = 0.75f;
+        constexpr float NpcLocalLightHeightOffset = 0.4f;
+        const glm::vec3 NpcLocalLightColor(1.0f, 0.92f, 0.78f);
         const Bounds ComputerScreenBounds = {
             glm::vec3(-0.539905f, 0.836105f, -2.645f),
             glm::vec3(-0.334162f, 1.021006f, -2.642687f)
@@ -1243,6 +1247,27 @@ namespace Scene
             return;
         }
 
+        const glm::vec3 npcForward(
+            std::sin(rotationYRadians),
+            0.0f,
+            std::cos(rotationYRadians));
+        const glm::vec3 npcLightPosition =
+            center +
+            npcForward * NpcLocalLightForwardOffset +
+            glm::vec3(0.0f, NpcLocalLightHeightOffset, 0.0f);
+        glUniform1i(uniforms.npcLightEnabled, 1);
+        glUniform3f(
+            uniforms.npcLightPosition,
+            npcLightPosition.x,
+            npcLightPosition.y,
+            npcLightPosition.z);
+        glUniform3f(
+            uniforms.npcLightColor,
+            NpcLocalLightColor.r,
+            NpcLocalLightColor.g,
+            NpcLocalLightColor.b);
+        glUniform1f(uniforms.npcLightIntensity, NpcLocalLightIntensity);
+
         // Draw every material section belonging to the specified NPC.
         for (const auto& entry : g_VirtualScene)
         {
@@ -1258,6 +1283,7 @@ namespace Scene
                 uniforms,
                 model);
         }
+        glUniform1i(uniforms.npcLightEnabled, 0);
     }
 
     ObjModel::ObjModel(

@@ -62,6 +62,14 @@ namespace ShaderProgram
             glGetUniformLocation(program.id, "point_light_color");
         uniforms.pointLightIntensity =
             glGetUniformLocation(program.id, "point_light_intensity");
+        uniforms.npcLightEnabled =
+            glGetUniformLocation(program.id, "npc_light_enabled");
+        uniforms.npcLightPosition =
+            glGetUniformLocation(program.id, "npc_light_position");
+        uniforms.npcLightColor =
+            glGetUniformLocation(program.id, "npc_light_color");
+        uniforms.npcLightIntensity =
+            glGetUniformLocation(program.id, "npc_light_intensity");
         uniforms.directionalShadowMatrix =
             glGetUniformLocation(program.id, "directional_shadow_matrix");
         uniforms.pointShadowFarPlane =

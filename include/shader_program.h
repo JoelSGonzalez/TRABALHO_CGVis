@@ -26,6 +26,10 @@ namespace ShaderProgram
         GLint pointLightPositions[PointLightCount];
         GLint pointLightColor;
         GLint pointLightIntensity;
+        GLint npcLightEnabled;
+        GLint npcLightPosition;
+        GLint npcLightColor;
+        GLint npcLightIntensity;
         GLint directionalShadowMatrix;
         GLint pointShadowFarPlane;
         GLint shadowReceiver;
