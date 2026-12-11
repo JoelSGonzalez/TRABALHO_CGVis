@@ -508,6 +508,156 @@ d 1.000000
 illum 2
 map_Kd textures/wall_green.png
 
+newmtl __Body_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_bodygray_sotai_x_base.png
+
+newmtl __Buttons_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_01_zubon_base.png
+
+newmtl __EyeLashes_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/mimatu2_base.png
+
+newmtl __Eyes_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/bsq_hitomi_face_half_256_kachu_base.png
+
+newmtl __Face_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/bsq_hitomi_face_half_256_kachu_base.png
+
+newmtl __Hair_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/bsq_hitomi_kami_base.png
+
+newmtl __HandsBase_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/kor02_foot_hand_base.png
+
+newmtl __Hands_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_glove_base.png
+
+newmtl __JacketL_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_01_zubon_base.png
+
+newmtl __JacketS_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_01_uwagi_base.png
+
+newmtl __JacketU_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_01_uwagi_base.png
+
+newmtl __Legs_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_01_zubon_base.png
+
+newmtl __Mouth_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/bsq_hitomi_face_half_256_kachu_base.png
+
+newmtl __Shirt_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_01_uwagi_base.png
+
+newmtl __Shoes_1_0_0_0.001
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_2/hitomi_01_zubon_base.png
+
 newmtl base.002
 Ns 250.000000
 Ka 1.000000 1.000000 1.000000
@@ -587,6 +737,46 @@ Ni 1.500000
 d 1.000000
 illum 2
 map_Kd textures/labbat_baseColor.jpeg
+
+newmtl mat_0-all_02.jpg
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_1/all_02.jpg
+
+newmtl mat_1-GLAZ2.jpg
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_1/GLAZ2.jpg
+
+newmtl mat_2-GLAZ.jpg
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_1/GLAZ.jpg
+
+newmtl mat_3-default-grey.jpg
+Ns 9.849158
+Ka 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 1
+map_Kd NPC_1/default-grey.jpg
 
 newmtl mat_cement
 Ns 6.399997

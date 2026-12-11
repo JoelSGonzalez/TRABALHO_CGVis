@@ -1147,6 +1147,71 @@ namespace Scene
         }
     }
 
+
+
+
+    void RenderNpcModel(
+    const glm::vec3& center,
+    const glm::vec3& dimensions,
+    const ShaderProgram::Uniforms& uniforms,
+    GLuint sphereTexture)
+    {
+        const std::string npcName = "Female_NPC";
+
+        glm::vec3 bboxMin(std::numeric_limits<float>::max());
+        glm::vec3 bboxMax(std::numeric_limits<float>::lowest());
+
+        bool found = false;
+
+        // Calculate the complete bounding box of the NPC model.
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+
+            if (object.name != npcName)
+                continue;
+
+            bboxMin = glm::min(bboxMin, object.bboxMin);
+            bboxMax = glm::max(bboxMax, object.bboxMax);
+            found = true;
+        }
+
+        if (!found)
+            return;
+
+        const glm::vec3 modelDimensions = bboxMax - bboxMin;
+
+        if (modelDimensions.x <= 0.0f ||
+            modelDimensions.y <= 0.0f ||
+            modelDimensions.z <= 0.0f)
+            return;
+
+        const glm::vec3 modelCenter = (bboxMin + bboxMax) * 0.5f;
+
+        const glm::vec3 scale = dimensions / modelDimensions;
+
+        glm::mat4 model(1.0f);
+        model = glm::translate(model, center);
+        model = glm::scale(model, scale);
+        model = glm::translate(model, -modelCenter);
+
+        // Draw every material section belonging to Female_NPC.
+        for (const auto& entry : g_VirtualScene)
+        {
+            const SceneObject& object = entry.second;
+
+            if (object.name != npcName)
+                continue;
+
+            DrawSceneObject(
+                object,
+                SPHERE,
+                sphereTexture,
+                uniforms,
+                model);
+        }
+    }
+
     ObjModel::ObjModel(
         const char* filename,
         const char* basepath,
@@ -1373,6 +1438,8 @@ namespace Scene
             for (const auto& entry : g_VirtualScene)
             {
                 const SceneObject& object = entry.second;
+                if (object.name == "Female_NPC")
+                continue;
                 if (object.name != snack.first)
                     continue;
 

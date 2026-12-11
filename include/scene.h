@@ -43,6 +43,13 @@ namespace Scene
         SnackSpace
     };
 
+    void RenderNpcModel(
+    const glm::vec3& center,
+    const glm::vec3& dimensions,
+    const ShaderProgram::Uniforms& uniforms,
+    GLuint sphereTexture);
+
+
     struct InteractionHit
     {
         InteractionTarget target;

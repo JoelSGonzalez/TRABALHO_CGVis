@@ -17,7 +17,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/vec2.hpp>
-
 #include "debug_display.h"
 #include "main_menu.h"
 #include "win_screen.h"
@@ -1679,6 +1678,17 @@ int main(int argc, char* argv[])
         if (!cameraViewActive)
             Scene::RenderHeldSnack(view, uniforms);
         NPC::Draw();
+        // Render the regular NPC using its current hitbox.
+    PlayerHitbox::EllipsoidShape npcHitbox;
+
+    if (NPC::GetHitbox(npcHitbox))
+    {
+        Scene::RenderNpcModel(
+            npcHitbox.center,
+            npcHitbox.radii * 2.0f,
+            uniforms,
+            textureImage0);
+}
         glm::vec3 windowMonsterFloorPosition;
         if (WindowThreat::GetMonsterPosition(windowMonsterFloorPosition))
             NPC::DrawWindowMonster(windowMonsterFloorPosition);

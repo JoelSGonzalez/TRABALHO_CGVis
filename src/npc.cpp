@@ -1373,8 +1373,6 @@ namespace NPC
     void Draw()
     {
         DrawPaths();
-        if (NPC_SPHERES_ENABLED)
-            DrawSphere();
     }
 
     void DrawWindowMonster(const glm::vec3& floorPosition)
