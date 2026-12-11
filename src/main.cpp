@@ -1705,7 +1705,17 @@ int main(int argc, char* argv[])
 }
         glm::vec3 windowMonsterFloorPosition;
         if (WindowThreat::GetMonsterPosition(windowMonsterFloorPosition))
-            NPC::DrawWindowMonster(windowMonsterFloorPosition);
+        {   
+            const int windowOffset = 1;
+            windowMonsterFloorPosition.y += npcHitbox.radii.y + windowOffset;
+            Scene::RenderNpcModel(
+                windowMonsterFloorPosition,
+                glm::vec3(1.0f, 2.0f, 1.0f),
+                uniforms,
+                textureImage0,
+                "Monster_NPC");
+
+        }
         if (!cameraViewActive)
         {
             RenderInteractionMask(

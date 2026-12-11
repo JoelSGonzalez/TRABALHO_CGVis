@@ -981,9 +981,9 @@ namespace
         // Probabilidades de cada tipo de NPC.
         // GoodNpc: 60%, Doppelganger: 25%, Monster: 15%.
         std::discrete_distribution<int> characterType({
-            0.65f,
-            0.25f,
-            0.1f
+            0.0f,
+            0.0f,
+            1.0f
         });
 
         g_Sphere.routeIndex =
@@ -1375,20 +1375,7 @@ namespace NPC
         DrawPaths();
     }
 
-    void DrawWindowMonster(const glm::vec3& floorPosition)
-    {
-        if (!NPC_SPHERES_ENABLED)
-            return;
-
-        const PlayerHitbox::EllipsoidShape& hitbox = PlayerHitbox::Get();
-        const glm::vec3 center =
-            floorPosition + glm::vec3(0.0f, hitbox.radii.y, 0.0f);
-        DrawSphereMesh(
-            center,
-            hitbox.radii,
-            glm::vec3(1.0f, 0.0f, 0.0f));
-    }
-
+  
     bool GetHitbox(PlayerHitbox::EllipsoidShape& hitbox)
     {
         if (!NPC_SPHERES_ENABLED ||
